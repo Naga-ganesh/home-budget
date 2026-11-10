@@ -26,7 +26,7 @@ nav button.on{color:var(--ink);border-color:var(--ink)}
 #sheet{position:fixed;inset:0;background:rgba(10,14,40,.5);z-index:5}
 #sh{position:absolute;left:0;right:0;bottom:0;background:var(--bg);padding:20px 16px calc(20px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0;max-width:520px;margin:0 auto}
 #sh h3{margin:0}#sh .row button{flex:1}
-.erow{display:grid;grid-template-columns:1fr 84px 76px 36px;gap:6px;align-items:center}.erow input,.erow select{margin:3px 0;padding:10px 8px}
+.erow{display:grid;grid-template-columns:1fr 1fr 1fr 36px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule)}.erow .nm{grid-column:1/4}.erow input,.erow select{margin:3px 0;padding:10px 8px}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--on);padding:10px 16px;border-radius:99px;z-index:9}
 h3.s{margin:22px 0 6px}
 .panel{padding:16px 0;border-bottom:1px solid var(--rule)}.panel h4{margin:0 0 8px;font:600 16px system-ui}
@@ -38,6 +38,7 @@ h3.s{margin:22px 0 6px}
 .days i.bad{background:var(--bad)}.bl{position:absolute;left:0;right:0;border-top:2px dashed var(--mut);z-index:1;pointer-events:none}
 .mlab{display:flex;gap:2px;font-size:11px;text-align:center;margin-top:3px}.mlab span{flex:1}.ok{color:var(--ok)}
 .track{position:relative;height:10px;background:var(--rule);border-radius:2px;margin-top:4px}.track i{display:block;height:100%;background:var(--ink);border-radius:2px}.track i.bad{background:var(--bad)}.track b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--tx)}
+.pill{background:none;color:var(--tx);border:1px solid var(--rule);border-radius:99px;padding:4px 12px;font-size:14px;font-weight:400}.pill.on{background:var(--ink);color:var(--on);border-color:var(--ink)}
 </style></head><body><main>
 <section id="login" hidden>
   <div class="big" style="margin-top:60px">Home budget</div>
@@ -72,14 +73,15 @@ async function login(){$('#err').textContent='';const b=$('#login button');b.dis
   Object.assign(S,{token:j.token,user:j.user,role:j.role});localStorage.setItem('hb',JSON.stringify({token:S.token,user:S.user,role:S.role}));upd(j)}catch(e){$('#err').textContent=e.message}finally{b.disabled=false;b.textContent='Sign in'}}
 function logout(){localStorage.removeItem('hb');localStorage.removeItem('hbs');S={tab:'items',items:[],recent:[]};draw()}
 function tab(t){S.tab=t;track(t);draw()}
+function setMf(k){S.mf=S.mf===k?'':k;draw()}
 function draw(){
   if(!S.token){$('#login').hidden=false;$('#app').hidden=true;return}
   $('#login').hidden=true;$('#app').hidden=false;
-  const tot=S.items.reduce((a,i)=>a+i.budget,0),sp=S.items.reduce((a,i)=>a+i.spent,0);
+  const FI=S.items.filter(i=>!S.mf||i.mode===S.mf),tot=FI.reduce((a,i)=>a+i.budget,0),sp=FI.reduce((a,i)=>a+i.spent,0);
   const left=m=>S.items.filter(i=>i.mode===m).reduce((a,i)=>a+i.budget-i.spent,0);
   $('#top').innerHTML=`<div class=row><span class=mut>${esc(S.user)} · ${S.month||''}</span><button class=ghost onclick=logout()>Log out</button></div>
-  <div class=big>${f(tot-sp)} <small>left of ${f(tot)}</small></div>
-  <div class=pills><span>GPay ${f(left('GPay'))}</span><span>Cash ${f(left('Cash'))}</span></div>`;
+  <div class=big>${f(tot-sp)} <small>left of ${f(tot)}${S.mf?' on '+S.mf:''}</small></div>
+  <div class=pills>${[['','All'],['GPay','GPay'],['Cash','Cash']].map(([k,t])=>`<button class="pill${(S.mf||'')===k?' on':''}" onclick="setMf('${k}')">${t}${k?' '+f(left(k)):''}</button>`).join('')}</div>`;
   $('#tabs').innerHTML=['items','dashboard','recent',...(S.role==='admin'?['admin']:[])].map(t=>`<button class="${S.tab===t?'on':''}" onclick="tab('${t}')">${t}</button>`).join('');
   ({items:vItems,dashboard:vDash,recent:vRecent,admin:vAdmin})[S.tab]()}
 const lab=k=>new Date(k+'-01T12:00:00').toLocaleDateString('en-IN',{month:'short',year:'numeric'});
@@ -111,8 +113,8 @@ async function vDash(){
   <div class=panel><h4>Cash and GPay</h4>${['Cash','GPay'].map(k=>{const[s,b]=md(k);return `<div class=row><span>${k}</span><span class=mut>${f(s)} of ${f(b)} (${b?Math.round(s/b*100):0}%)</span></div>${bar(s,b)}`}).join('')}</div>
   <div class=panel><h4>Daily spending</h4><div class=days>${Array.from({length:day},(_,k)=>{const v=dl[k+1]||0;return `<i style="height:${mx?v/mx*100:0}%"></i>`}).join('')}</div><div class="row mut"><span>Day 1</span><span>Highest day ${f(mx)}</span><span>Day ${day}</span></div></div>
   <div class=panel><h4>Who spent what</h4>${us.map(([u,v])=>`<div class=row><span>${esc(u)}</span><span class=mut>${f(v)}${sp?' ('+Math.round(v/sp*100)+'%)':''}</span></div>${bar(v,sp)}`).join('')||'<span class=mut>No spending this month.</span>'}</div>`}
-function vItems(){$('#view').innerHTML=S.items.map((i,x)=>{const l=i.budget-i.spent,p=Math.min(100,i.budget?i.spent/i.budget*100:0),u=i.budget?Math.round(i.spent/i.budget*100):0,pc=i.spent>0&&u===0?'&lt;1':u;
-  return `<div class="it${l<0?' over':''}" onclick="pick(${x})"><div class=row><span class=name>${esc(i.item)}<span class=tag>${i.mode}</span>${l<0?'<span class=flag>Over budget</span>':''}</span><span class="left ${l<0?'bad':''}">${f(Math.abs(l))}</span></div>
+function vItems(){$('#view').innerHTML=S.items.map((i,x)=>[i,x]).filter(o=>!S.mf||o[0].mode===S.mf).map(([i,x])=>{const l=i.budget-i.spent,p=Math.min(100,i.budget?i.spent/i.budget*100:0),u=i.budget?Math.round(i.spent/i.budget*100):0,pc=i.spent>0&&u===0?'&lt;1':u;
+  return `<div class="it${l<0?' over':''}" onclick="pick(${x})"><div class=row><span class=name>${esc(i.item)}<span class=tag>${i.mode}</span>${i.access==='admin'?'<span class=tag>Admin only</span>':''}${l<0?'<span class=flag>Over budget</span>':''}</span><span class="left ${l<0?'bad':''}">${f(Math.abs(l))}</span></div>
   <div class="row mut"><span>${f(i.spent)} of ${f(i.budget)} (${pc}%)</span><span>${l<0?'over budget':'left'}</span></div><div class=bar><i class="${l<0?'bad':''}" style="width:${p}%"></i></div></div>`}).join('')}
 function pick(x){const i=S.sel=S.items[x];$('#sheet').hidden=false;
   $('#sh').innerHTML=`<h3>${esc(i.item)}</h3><div class=mut>${f(i.budget-i.spent)} left</div>
@@ -129,7 +131,7 @@ const tk=r=>{const d=parseInt(r.time),m=/(\d\d):(\d\d)$/.exec(r.time);return isN
 const SORTS={new:'Newest first',old:'Oldest first',cat:'Category A to Z',lo:'Amount: low to high',hi:'Amount: high to low'};
 function vRecent(){
   const so=S.sort||'new',g={};
-  S.recent.map((r,i)=>({...r,_i:i})).forEach(r=>(g[r.item]=g[r.item]||[]).push(r));
+  S.recent.map((r,i)=>({...r,_i:i})).filter(r=>!S.mf||(S.items.find(i=>i.item===r.item)||{}).mode===S.mf).forEach(r=>(g[r.item]=g[r.item]||[]).push(r));
   const ec={new:(a,b)=>tk(b)-tk(a)||a._i-b._i,old:(a,b)=>tk(a)-tk(b)||b._i-a._i,cat:(a,b)=>tk(b)-tk(a)||a._i-b._i,lo:(a,b)=>a.amount-b.amount||a._i-b._i,hi:(a,b)=>b.amount-a.amount||a._i-b._i}[so];
   const G=Object.keys(g).map(k=>{const L=g[k].sort(ec);return{k,L,t:L.reduce((a,r)=>a+r.amount,0)}});
   G.sort({new:(a,b)=>tk(b.L[0])-tk(a.L[0]),old:(a,b)=>tk(a.L[0])-tk(b.L[0]),cat:(a,b)=>a.k.localeCompare(b.k),lo:(a,b)=>a.t-b.t,hi:(a,b)=>b.t-a.t}[so]);
@@ -145,13 +147,13 @@ async function del(id){if(id==='tmp')return toast('Still saving, try again in a 
   if(r){S.recent=S.recent.filter(x=>x!==r);const it=S.items.find(i=>i.item===r.item);if(it)it.spent-=r.amount;draw()}
   queue(()=>api('del',{id})).then(j=>{if(!pend)upd(j)}).catch(e=>{toast(e.message);resync()})}
 async function vAdmin(){
-  S.draft=S.draft||S.items.map(i=>({item:i.item,budget:i.budget,mode:i.mode}));
+  S.draft=S.draft||S.items.map(i=>({item:i.item,budget:i.budget,mode:i.mode,access:i.access||'all'}));
   if(!S.users){try{S.users=(await api('users')).users}catch(e){}}const us=S.users||[];
   const tot=S.draft.reduce((a,d)=>a+(+d.budget||0),0);
-  $('#view').innerHTML=`<h3 class=s>Monthly budgets · ${f(tot)}</h3>`+S.draft.map((d,x)=>`<div class=erow><input value="${esc(d.item)}" onchange="S.draft[${x}].item=this.value">
-  <input type=number inputmode=numeric value="${d.budget}" onchange="S.draft[${x}].budget=+this.value;vAdmin()"><select onchange="S.draft[${x}].mode=this.value"><option${d.mode=='GPay'?' selected':''}>GPay<option${d.mode=='Cash'?' selected':''}>Cash</select>
-  <button class=ghost onclick="S.draft.splice(${x},1);vAdmin()">✕</button></div>`).join('')+
-  `<p class=mut>Renaming an item detaches this month's earlier expenses from it.</p><div class=row><button class=ghost onclick="S.draft.push({item:'',budget:0,mode:'GPay'});vAdmin()">+ Add item</button><button onclick=saveB()>Save budgets</button></div>
+  $('#view').innerHTML=`<h3 class=s>Monthly budgets · ${f(tot)}</h3>`+S.draft.map((d,x)=>`<div class=erow><input class=nm placeholder="Category" value="${esc(d.item)}" onchange="S.draft[${x}].item=this.value"><button class=ghost aria-label="Remove" onclick="S.draft.splice(${x},1);vAdmin()">✕</button>
+  <input type=number inputmode=numeric aria-label="Monthly budget" value="${d.budget}" onchange="S.draft[${x}].budget=+this.value;vAdmin()"><select aria-label="Payment mode" onchange="S.draft[${x}].mode=this.value"><option${d.mode=='GPay'?' selected':''}>GPay<option${d.mode=='Cash'?' selected':''}>Cash</select>
+  <select aria-label="Who can see this category" onchange="S.draft[${x}].access=this.value"><option value=all${d.access!='admin'?' selected':''}>Everyone<option value=admin${d.access=='admin'?' selected':''}>Admin only</select></div>`).join('')+
+  `<p class=mut>Renaming an item detaches this month's earlier expenses from it. Admin-only categories are completely hidden from other users.</p><div class=row><button class=ghost onclick="S.draft.push({item:'',budget:0,mode:'GPay',access:'all'});vAdmin()">+ Add item</button><button onclick=saveB()>Save budgets</button></div>
   <h3 class=s>Family</h3>`+us.map(u=>`<div class=row style="padding:6px 0"><span>${esc(u.username)} <span class=tag>${u.role}</span></span><span><button class=ghost onclick="setU('${u.username}','${u.role}')">Set PIN</button>${u.username===S.user?'':`<button class=ghost onclick="rmU('${u.username}')">Remove</button>`}</span></div>`).join('')+
   `<div class=erow style="grid-template-columns:1fr 80px 90px"><input id=nu placeholder="New username"><input id=np inputmode=numeric placeholder="PIN"><select id=nr><option>member<option>admin</select></div><button onclick=addU() style="width:100%;margin-top:6px">Add user</button>`}
 async function saveB(){try{await api('saveBudgets',{items:S.draft});S.draft=null;await load();toast('Budgets saved')}catch(e){toast(e.message)}}
