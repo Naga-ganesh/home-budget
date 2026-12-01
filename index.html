@@ -1,166 +1,880 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1b2a6b"><meta name="mobile-web-app-capable" content="yes">
-<title>Home Budget</title>
-<style>
-:root{color-scheme:light dark;--bg:#f7f8fb;--tx:#16203f;--mut:#667089;--ink:#1b2a6b;--on:#fff;--rule:#d9dde8;--bad:#b4341c;--ok:#1f7a4d}
-@media(prefers-color-scheme:dark){:root{--bg:#10142a;--tx:#e8ebf7;--mut:#8f98b8;--ink:#9fb0ff;--on:#10142a;--rule:#2a3157;--bad:#ff8b6b;--ok:#5fd39a}}
-*{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-main{max-width:520px;margin:0 auto;padding:16px}
-.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.mut{color:var(--mut);font-size:14px}.bad{color:var(--bad)}
-button{font:inherit;border:0;border-radius:8px;padding:12px 16px;background:var(--ink);color:var(--on);font-weight:600}
-button.ghost{background:none;color:var(--ink);padding:8px}button:disabled{opacity:.5}
-input,select{font:inherit;width:100%;padding:12px;border:1px solid var(--rule);border-radius:8px;background:transparent;color:var(--tx);margin:6px 0}
-.big{font:700 40px/1.1 Georgia,serif;margin:14px 0 6px;color:var(--ink)}.big small{font:14px system-ui;color:var(--mut)}
-.pills{display:flex;gap:8px;margin-bottom:12px}.pills span{border:1px solid var(--rule);border-radius:99px;padding:4px 12px;font-size:14px}
-nav{display:flex;border-bottom:2px solid var(--rule);margin-bottom:4px}
-nav button{flex:1;background:none;color:var(--mut);border-radius:0;padding:10px;text-transform:capitalize;border-bottom:3px solid transparent;margin-bottom:-2px}
-nav button.on{color:var(--ink);border-color:var(--ink)}
-.it{padding:12px 0;border-bottom:1px solid var(--rule);cursor:pointer}
-.it .name{font-weight:600}.it .left{font:600 18px Georgia,serif}
-.bar{height:3px;background:var(--rule);margin-top:8px}.bar i{display:block;height:100%;background:var(--ink)}.bar i.bad{background:var(--bad)}
-.tag{font-size:12px;color:var(--mut);border:1px solid var(--rule);border-radius:4px;padding:0 6px;margin-left:8px;font-weight:400}
-#sheet{position:fixed;inset:0;background:rgba(10,14,40,.5);z-index:5}
-#sh{position:absolute;left:0;right:0;bottom:0;background:var(--bg);padding:20px 16px calc(20px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0;max-width:520px;margin:0 auto}
-#sh h3{margin:0}#sh .row button{flex:1}
-.erow{display:grid;grid-template-columns:1fr 1fr 1fr 36px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule)}.erow .nm{grid-column:1/4}.erow input,.erow select{margin:3px 0;padding:10px 8px}
-#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--on);padding:10px 16px;border-radius:99px;z-index:9}
-h3.s{margin:22px 0 6px}
-.panel{padding:16px 0;border-bottom:1px solid var(--rule)}.panel h4{margin:0 0 8px;font:600 16px system-ui}
-.days{display:flex;align-items:flex-end;gap:2px;height:70px;border-bottom:1px solid var(--rule)}.days i{flex:1;background:var(--ink);min-height:2px}
-.hd{display:flex;justify-content:space-between;width:100%;background:none;color:var(--tx);border-radius:0;border-bottom:1px solid var(--rule);padding:14px 0;text-align:left}
-.ent{padding:8px 0 8px 18px;border-bottom:1px solid var(--rule)}.ent .row{margin-bottom:2px}
-.it.over{border-left:3px solid var(--bad);padding-left:10px;background:rgba(214,64,32,.09)}
-.flag{font-size:12px;font-weight:600;color:var(--on);background:var(--bad);border-radius:4px;padding:0 6px;margin-left:8px}
-.days i.bad{background:var(--bad)}.bl{position:absolute;left:0;right:0;border-top:2px dashed var(--mut);z-index:1;pointer-events:none}
-.mlab{display:flex;gap:2px;font-size:11px;text-align:center;margin-top:3px}.mlab span{flex:1}.ok{color:var(--ok)}
-.track{position:relative;height:10px;background:var(--rule);border-radius:2px;margin-top:4px}.track i{display:block;height:100%;background:var(--ink);border-radius:2px}.track i.bad{background:var(--bad)}.track b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--tx)}
-.pill{background:none;color:var(--tx);border:1px solid var(--rule);border-radius:99px;padding:4px 12px;font-size:14px;font-weight:400}.pill.on{background:var(--ink);color:var(--on);border-color:var(--ink)}
-</style></head><body><main>
-<section id="login" hidden>
-  <div class="big" style="margin-top:60px">Home budget</div>
-  <p class="mut">Sign in with your name and PIN.</p>
-  <input id="u" placeholder="Username" autocapitalize="none" autocomplete="username">
-  <input id="p" type="password" inputmode="numeric" placeholder="PIN" autocomplete="current-password" onkeydown="event.key=='Enter'&&login()">
-  <p id="err" class="bad"></p><button onclick="login()" style="width:100%">Sign in</button>
-</section>
-<section id="app" hidden><div id="top"></div><nav id="tabs"></nav><div id="view"></div></section>
-</main>
-<div id="sheet" hidden onclick="if(event.target===this)closeS()"><div id="sh"></div></div>
-<div id="toast" hidden></div>
-<script>
-const API='https://script.google.com/macros/s/AKfycbyTwClROcbjX6TnExE0Bmoov4RpZjXgJr72OYmz32IH0DR7WZ6CGxahVQtq-R41JrF_/exec';
-const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const f=n=>'₹'+Number(n).toLocaleString('en-IN');
-let S=Object.assign({tab:'items',items:[],recent:[]},JSON.parse(localStorage.getItem('hbs')||'{}'),JSON.parse(localStorage.getItem('hb')||'{}'));
-let EVQ=[],chain=Promise.resolve(),pend=0;
-const track=d=>EVQ.push({d,t:new Date().toISOString()});
-const queue=fn=>{pend++;const p=chain.then(fn);chain=p.catch(()=>{});return p.finally(()=>{pend--})};
-function resync(){queue(()=>api('state')).then(j=>{if(!pend)upd(j)}).catch(()=>{})}
-async function api(action,d={}){
-  const ev=EVQ.splice(0);let j;
-  try{const r=await fetch(API,{method:'POST',keepalive:true,body:JSON.stringify({action,token:S.token,ev,...d})});j=await r.json()}catch(e){EVQ.unshift(...ev);throw new Error('Network problem. Try again.')}
-  if(j.error==='AUTH'){logout();throw new Error('Session expired. Sign in again.')}
-  if(j.error)throw new Error(j.error);return j}
-function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,2200)}
-function upd(j){Object.assign(S,{items:j.items,recent:j.recent,month:j.month,role:j.role,byUser:j.byUser,daily:j.daily,day:j.day,dim:j.dim});S.rep={};snap();draw()}
-function snap(){try{localStorage.setItem('hbs',JSON.stringify({items:S.items,recent:S.recent,month:S.month,byUser:S.byUser,daily:S.daily,day:S.day,dim:S.dim}))}catch(e){}}
-async function load(open){try{upd(await api('state',{open}))}catch(e){toast(e.message)}}
-async function login(){$('#err').textContent='';const b=$('#login button');b.disabled=true;b.textContent='Signing in…';try{const j=await api('login',{username:$('#u').value,pin:$('#p').value});
-  Object.assign(S,{token:j.token,user:j.user,role:j.role});localStorage.setItem('hb',JSON.stringify({token:S.token,user:S.user,role:S.role}));upd(j)}catch(e){$('#err').textContent=e.message}finally{b.disabled=false;b.textContent='Sign in'}}
-function logout(){localStorage.removeItem('hb');localStorage.removeItem('hbs');S={tab:'items',items:[],recent:[]};draw()}
-function tab(t){S.tab=t;track(t);draw()}
-function setMf(k){S.mf=S.mf===k?'':k;draw()}
-function draw(){
-  if(!S.token){$('#login').hidden=false;$('#app').hidden=true;return}
-  $('#login').hidden=true;$('#app').hidden=false;
-  const FI=S.items.filter(i=>!S.mf||i.mode===S.mf),tot=FI.reduce((a,i)=>a+i.budget,0),sp=FI.reduce((a,i)=>a+i.spent,0);
-  const left=m=>S.items.filter(i=>i.mode===m).reduce((a,i)=>a+i.budget-i.spent,0);
-  $('#top').innerHTML=`<div class=row><span class=mut>${esc(S.user)} · ${S.month||''}</span><button class=ghost onclick=logout()>Log out</button></div>
-  <div class=big>${f(tot-sp)} <small>left of ${f(tot)}${S.mf?' on '+S.mf:''}</small></div>
-  <div class=pills>${[['','All'],['GPay','GPay'],['Cash','Cash']].map(([k,t])=>`<button class="pill${(S.mf||'')===k?' on':''}" onclick="setMf('${k}')">${t}${k?' '+f(left(k)):''}</button>`).join('')}</div>`;
-  $('#tabs').innerHTML=['items','dashboard','recent',...(S.role==='admin'?['admin']:[])].map(t=>`<button class="${S.tab===t?'on':''}" onclick="tab('${t}')">${t}</button>`).join('');
-  ({items:vItems,dashboard:vDash,recent:vRecent,admin:vAdmin})[S.tab]()}
-const lab=k=>new Date(k+'-01T12:00:00').toLocaleDateString('en-IN',{month:'short',year:'numeric'});
-const lab3=k=>new Date(k+'-01T12:00:00').toLocaleDateString('en-IN',{month:'short'});
-function pickM(k){S.dm=k;vDash()}
-function dmGo(d){const ms=S.months||[],j=ms.indexOf(S.dm||S.month)+d;if(j>=0&&j<ms.length)pickM(ms[j])}
-async function vDash(){
-  const m=S.dm||S.month;S.rep=S.rep||{};
-  if(!S.rep[m]){$('#view').innerHTML='<p class=mut>Loading…</p>';try{S.rep[m]=await api('report',{month:m})}catch(e){return toast(e.message)}}
-  if(S.tab!=='dashboard'||m!==(S.dm||S.month))return;
-  const R=S.rep[m],ms=R.months;S.months=ms.map(x=>x.m);
-  const I=R.items,tot=I.reduce((a,i)=>a+i.budget,0),sp=I.reduce((a,i)=>a+i.spent,0),day=R.day||1,dim=R.dim||30;
-  const rem=Math.max(1,dim-day+1),per=Math.round(Math.max(0,tot-sp)/rem),proj=Math.round(sp/day*dim),ahead=tot&&sp/tot>day/dim+.05;
-  const md=k=>{const x=I.filter(i=>i.mode===k);return[x.reduce((a,i)=>a+i.spent,0),x.reduce((a,i)=>a+i.budget,0)]};
-  const bar=(s,b)=>`<div class=bar><i class="${s>b?'bad':''}" style="width:${b?Math.min(100,s/b*100):0}%"></i></div><div style="height:10px"></div>`;
-  const watch=I.filter(i=>i.budget&&i.spent/i.budget>=.8).sort((a,b)=>b.spent/b.budget-a.spent/a.budget).slice(0,5);
-  const dl=R.daily||{},mx=Math.max(0,...Object.values(dl)),us=Object.entries(R.byUser||{}).sort((a,b)=>b[1]-a[1]),mx2=Math.max(1,...ms.map(x=>Math.max(x.total,x.budget))),itm=I.filter(i=>i.budget>0).map(i=>({...i,pct:i.spent/i.budget*100})).sort((a,b)=>b.pct-a.pct),sc=Math.max(100,...itm.map(i=>i.pct));
-  $('#view').innerHTML=`<div class=row style="margin:10px 0"><button class=ghost onclick="dmGo(-1)">‹</button><select id=dm onchange="pickM(this.value)" style="margin:0">${ms.slice().reverse().map(x=>`<option value="${x.m}"${x.m===m?' selected':''}>${lab(x.m)}</option>`).join('')}</select><button class=ghost onclick="dmGo(1)">›</button></div>
-  <div class=panel><h4>Month by month</h4>
-  <div style="position:relative;height:100px"><div class=bl style="bottom:${ms[ms.length-1].budget/mx2*100}%"></div><div class=days style="height:100%">${ms.map(x=>`<i class="${x.total>x.budget?'bad':''}" title="${lab(x.m)}: ${f(x.total)}" onclick="pickM('${x.m}')" style="height:${x.total/mx2*100}%;opacity:${x.m===m?1:.5};cursor:pointer"></i>`).join('')}</div></div>
-  <div class=mlab>${ms.map(x=>`<span>${lab3(x.m)}</span>`).join('')}</div><div class=mlab>${ms.map(x=>`<span class="${x.over?'bad':'ok'}">${x.over||'✓'}</span>`).join('')}</div>
-  <div class=mut style="font-size:13px;margin-top:6px">Dashed line is the total budget. A red bar means that month overspent. The number below is how many items went over (✓ means none).</div></div>
-  <div class=panel><h4>Items against budget, ${lab(m)}</h4>${itm.map(i=>{const o=i.spent>i.budget;return `<div style="padding:5px 0"><div class=row><span>${esc(i.item)}${o?'<span class=flag>Over</span>':''}</span><span class="${o?'bad':'mut'}">${f(i.spent)} / ${f(i.budget)} (${Math.round(i.pct)}%)</span></div><div class=track><i class="${o?'bad':''}" style="width:${i.pct/sc*100}%"></i><b style="left:${100/sc*100}%"></b></div></div>`}).join('')||'<span class=mut>No items.</span>'}
-  <div class=mut style="font-size:13px;margin-top:6px">The vertical line marks 100% of each item's budget. Bars that pass it are overspent.</div></div>
-  ${R.cur?`<div class=panel><h4>Month pace</h4><div class=row><span>Day ${day} of ${dim}</span><span class="${ahead?'bad':''}">${ahead?'Spending ahead of pace':'On track'}</span></div>
-  <div class=mut>Spent ${f(sp)} of ${f(tot)}. At this rate the month ends near ${f(proj)}.</div>
-  <div class=big style="font-size:28px;margin:10px 0 0">${f(per)} <small>a day for the next ${rem} days</small></div></div>`
-  :`<div class=panel><h4>${lab(m)} summary</h4><div class=big style="font-size:28px;margin:6px 0">${f(sp)} <small>of ${f(tot)} budget</small></div><div class="${sp>tot?'bad':'mut'}">${sp>tot?'Over budget by '+f(sp-tot):f(tot-sp)+' under budget'}</div></div>`}
-  <div class=panel><h4>Cash and GPay</h4>${['Cash','GPay'].map(k=>{const[s,b]=md(k);return `<div class=row><span>${k}</span><span class=mut>${f(s)} of ${f(b)} (${b?Math.round(s/b*100):0}%)</span></div>${bar(s,b)}`}).join('')}</div>
-  <div class=panel><h4>Daily spending</h4><div class=days>${Array.from({length:day},(_,k)=>{const v=dl[k+1]||0;return `<i style="height:${mx?v/mx*100:0}%"></i>`}).join('')}</div><div class="row mut"><span>Day 1</span><span>Highest day ${f(mx)}</span><span>Day ${day}</span></div></div>
-  <div class=panel><h4>Who spent what</h4>${us.map(([u,v])=>`<div class=row><span>${esc(u)}</span><span class=mut>${f(v)}${sp?' ('+Math.round(v/sp*100)+'%)':''}</span></div>${bar(v,sp)}`).join('')||'<span class=mut>No spending this month.</span>'}</div>`}
-function vItems(){$('#view').innerHTML=S.items.map((i,x)=>[i,x]).filter(o=>!S.mf||o[0].mode===S.mf).map(([i,x])=>{const l=i.budget-i.spent,p=Math.min(100,i.budget?i.spent/i.budget*100:0),u=i.budget?Math.round(i.spent/i.budget*100):0,pc=i.spent>0&&u===0?'&lt;1':u;
-  return `<div class="it${l<0?' over':''}" onclick="pick(${x})"><div class=row><span class=name>${esc(i.item)}<span class=tag>${i.mode}</span>${i.access==='admin'?'<span class=tag>Admin only</span>':''}${l<0?'<span class=flag>Over budget</span>':''}</span><span class="left ${l<0?'bad':''}">${f(Math.abs(l))}</span></div>
-  <div class="row mut"><span>${f(i.spent)} of ${f(i.budget)} (${pc}%)</span><span>${l<0?'over budget':'left'}</span></div><div class=bar><i class="${l<0?'bad':''}" style="width:${p}%"></i></div></div>`}).join('')}
-function pick(x){const i=S.sel=S.items[x];$('#sheet').hidden=false;
-  $('#sh').innerHTML=`<h3>${esc(i.item)}</h3><div class=mut>${f(i.budget-i.spent)} left</div>
-  <input id=amt type=number inputmode=decimal placeholder="Amount in ₹" oninput=pv()><input id=note placeholder="Note (optional)" maxlength=60>
-  <div class=mut style="margin-top:6px">Date (change only for a missed entry)</div><input id=dt type=date value="${new Date().toLocaleDateString('en-CA')}" max="${new Date().toLocaleDateString('en-CA')}">
-  <div id=pvw class=mut>&nbsp;</div><div class=row><button class=ghost onclick=closeS()>Cancel</button><button id=addb onclick=addExp()>Add expense</button></div>`;$('#amt').focus()}
-function pv(){const a=+$('#amt').value||0;$('#pvw').textContent=a?'Left after this: '+f(S.sel.budget-S.sel.spent-a):'\u00a0'}
-function closeS(){$('#sheet').hidden=true}
-async function addExp(){const a=+$('#amt').value;if(!(a>0))return toast('Enter an amount');const d=$('#dt').value,it=S.sel,note=$('#note').value,cur=!d||d.slice(0,7)===S.month;
-  if(cur){it.spent+=a;S.recent.unshift({id:'tmp',item:it.item,amount:a,user:S.user,time:'just now',note});S.daily=S.daily||{};S.daily[S.day]=(S.daily[S.day]||0)+a;S.byUser=S.byUser||{};S.byUser[S.user]=(S.byUser[S.user]||0)+a}
-  closeS();draw();toast(cur?'Expense added':'Saved under '+d.slice(0,7)+', not this month');
-  queue(()=>api('add',{item:it.item,amount:a,note,date:d})).then(j=>{if(!pend)upd(j)}).catch(e=>{toast(e.message);resync()})}
-const tk=r=>{const d=parseInt(r.time),m=/(\d\d):(\d\d)$/.exec(r.time);return isNaN(d)?1e9:d*1440+(m?+m[1]*60+ +m[2]:720)};
-const SORTS={new:'Newest first',old:'Oldest first',cat:'Category A to Z',lo:'Amount: low to high',hi:'Amount: high to low'};
-function vRecent(){
-  const so=S.sort||'new',g={};
-  S.recent.map((r,i)=>({...r,_i:i})).filter(r=>!S.mf||(S.items.find(i=>i.item===r.item)||{}).mode===S.mf).forEach(r=>(g[r.item]=g[r.item]||[]).push(r));
-  const ec={new:(a,b)=>tk(b)-tk(a)||a._i-b._i,old:(a,b)=>tk(a)-tk(b)||b._i-a._i,cat:(a,b)=>tk(b)-tk(a)||a._i-b._i,lo:(a,b)=>a.amount-b.amount||a._i-b._i,hi:(a,b)=>b.amount-a.amount||a._i-b._i}[so];
-  const G=Object.keys(g).map(k=>{const L=g[k].sort(ec);return{k,L,t:L.reduce((a,r)=>a+r.amount,0)}});
-  G.sort({new:(a,b)=>tk(b.L[0])-tk(a.L[0]),old:(a,b)=>tk(a.L[0])-tk(b.L[0]),cat:(a,b)=>a.k.localeCompare(b.k),lo:(a,b)=>a.t-b.t,hi:(a,b)=>b.t-a.t}[so]);
-  S.gk=G.map(x=>x.k);S.open=S.open||{};const all=G.length&&G.every(x=>S.open[x.k]);
-  $('#view').innerHTML=`<div class=row style="gap:8px;margin:10px 0"><select onchange="S.sort=this.value;vRecent()" style="margin:0" aria-label="Sort by">${Object.entries(SORTS).map(([v,t])=>`<option value="${v}"${v===so?' selected':''}>${t}</option>`).join('')}</select><button class=ghost onclick="allOpen()" style="white-space:nowrap">${all?'Collapse all':'Expand all'}</button></div>`+
-  G.map((x,n)=>{const o=S.open[x.k],it=S.items.find(i=>i.item===x.k),over=it&&it.spent>it.budget;
-    return `<button class=hd aria-expanded="${!!o}" onclick="tog(${n})"><span>${o?'▾':'▸'} ${esc(x.k)}${over?'<span class=flag>Over</span>':''}</span><span class="${over?'bad':'mut'}">${f(x.t)} · ${x.L.length}</span></button>`+
-    (o?x.L.map(r=>`<div class=ent><div class=row><b>${f(r.amount)}</b>${r.user===S.user||S.role==='admin'?`<button class=ghost onclick="del('${r.id}')">Delete</button>`:''}</div><div class=mut>${esc(r.user)} · ${esc(r.time)}${r.note?' · '+esc(r.note):''}</div></div>`).join(''):'')}).join('')||'<p class=mut>No expenses yet this month.</p>'}
-function tog(x){const k=S.gk[x];S.open[k]=!S.open[k];vRecent()}
-function allOpen(){const a=S.gk.every(k=>S.open[k]);S.gk.forEach(k=>S.open[k]=!a);vRecent()}
-async function del(id){if(id==='tmp')return toast('Still saving, try again in a moment');if(!confirm('Delete this expense?'))return;
-  const r=S.recent.find(x=>x.id===id);
-  if(r){S.recent=S.recent.filter(x=>x!==r);const it=S.items.find(i=>i.item===r.item);if(it)it.spent-=r.amount;draw()}
-  queue(()=>api('del',{id})).then(j=>{if(!pend)upd(j)}).catch(e=>{toast(e.message);resync()})}
-async function vAdmin(){
-  S.draft=S.draft||S.items.map(i=>({item:i.item,budget:i.budget,mode:i.mode,access:i.access||'all'}));
-  if(!S.users){try{S.users=(await api('users')).users}catch(e){}}const us=S.users||[];
-  const tot=S.draft.reduce((a,d)=>a+(+d.budget||0),0);
-  $('#view').innerHTML=`<h3 class=s>Monthly budgets · ${f(tot)}</h3>`+S.draft.map((d,x)=>`<div class=erow><input class=nm placeholder="Category" value="${esc(d.item)}" onchange="S.draft[${x}].item=this.value"><button class=ghost aria-label="Remove" onclick="S.draft.splice(${x},1);vAdmin()">✕</button>
-  <input type=number inputmode=numeric aria-label="Monthly budget" value="${d.budget}" onchange="S.draft[${x}].budget=+this.value;vAdmin()"><select aria-label="Payment mode" onchange="S.draft[${x}].mode=this.value"><option${d.mode=='GPay'?' selected':''}>GPay<option${d.mode=='Cash'?' selected':''}>Cash</select>
-  <select aria-label="Who can see this category" onchange="S.draft[${x}].access=this.value"><option value=all${d.access!='admin'?' selected':''}>Everyone<option value=admin${d.access=='admin'?' selected':''}>Admin only</select></div>`).join('')+
-  `<p class=mut>Renaming an item detaches this month's earlier expenses from it. Admin-only categories are completely hidden from other users.</p><div class=row><button class=ghost onclick="S.draft.push({item:'',budget:0,mode:'GPay',access:'all'});vAdmin()">+ Add item</button><button onclick=saveB()>Save budgets</button></div>
-  <h3 class=s>Family</h3>`+us.map(u=>`<div class=row style="padding:6px 0"><span>${esc(u.username)} <span class=tag>${u.role}</span></span><span><button class=ghost onclick="setU('${u.username}','${u.role}')">Set PIN</button>${u.username===S.user?'':`<button class=ghost onclick="rmU('${u.username}')">Remove</button>`}</span></div>`).join('')+
-  `<div class=erow style="grid-template-columns:1fr 80px 90px"><input id=nu placeholder="New username"><input id=np inputmode=numeric placeholder="PIN"><select id=nr><option>member<option>admin</select></div><button onclick=addU() style="width:100%;margin-top:6px">Add user</button>`}
-async function saveB(){try{await api('saveBudgets',{items:S.draft});S.draft=null;await load();toast('Budgets saved')}catch(e){toast(e.message)}}
-async function setU(u,role){const pin=prompt('New PIN (4-6 digits) for '+u);if(!pin)return;try{await api('setUser',{username:u,pin,role});toast('PIN updated')}catch(e){toast(e.message)}}
-async function addU(){try{await api('setUser',{username:$('#nu').value,pin:$('#np').value,role:$('#nr').value});S.users=null;vAdmin()}catch(e){toast(e.message)}}
-async function rmU(u){if(!confirm('Remove '+u+'?'))return;try{await api('delUser',{username:u});S.users=null;vAdmin()}catch(e){toast(e.message)}}
-draw();if(S.token){track('items');load(true)}
-const flush=()=>{if(EVQ.length&&S.token&&!pend)api('ping').catch(()=>{})};
-setInterval(flush,20000);document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
-</script></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Home Budget Tracker</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbar and tactile helpers */
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(18px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- Toast / Message Banner (No alert() used) -->
+  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- App Root -->
+  <div id="app" class="flex-1 flex flex-col max-w-3xl w-full mx-auto"></div>
+
+  <!-- Add Expense Modal / Bottom Sheet -->
+  <div id="expenseModal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
+    <div id="expenseModalCard" class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto animate-slide-up">
+      <!-- Populated dynamically -->
+    </div>
+  </div>
+
+  <!-- Confirmation Modal (Replaces confirm()) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl p-6 border border-slate-100 animate-slide-up">
+      <h3 id="confirmTitle" class="text-base font-bold text-slate-900 mb-1.5">Confirm Action</h3>
+      <p id="confirmMessage" class="text-sm text-slate-600 mb-5">Are you sure?</p>
+      <div class="flex gap-2 justify-end">
+        <button id="confirmCancelBtn" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+        <button id="confirmOkBtn" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * HOME BUDGET TRACKER - PRIVATE FRONTEND APPLICATION
+     * ============================================================================
+     */
+
+    // Paste your deployed Google Apps Script Web App URL (/exec) below:
+    const API_URL = 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL';
+
+    // Curated high-contrast, distinct category color palette
+    const CATEGORY_PALETTE = [
+// ... existing code ... -->
+      return {
+        cleanNote: text.trim(),
+        mode,
+        borrows
+      };
+    }
+
+    const resolvedApiUrl = () => {
+      if (API_URL && API_URL !== 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') return API_URL.trim();
+      return (localStorage.getItem('hb_gas_url') || '').trim();
+    };
+
+    // Application State
+    const state = {
+      token: localStorage.getItem('hb_token') || '',
+      user: localStorage.getItem('hb_user') || '',
+      role: localStorage.getItem('hb_role') || '',
+      view: 'items', // 'items' | 'dashboard' | 'recent' | 'admin'
+      loading: false,
+      evQueue: [],
+
+      // Current Month State
+      month: '',
+      items: [],
+      recent: [],
+      byUser: {},
+      daily: {},
+      day: 1,
+      dim: 30,
+
+      // Dashboard / Report State
+      reportMonth: '',
+      reportData: null,
+      expandedCategories: {}, // { [categoryName]: boolean }
+
+      // Recent filter
+      recentFilterCat: 'ALL',
+      recentFilterMode: 'ALL',
+
+      // Admin State
+      adminUsers: [],
+      adminBudgetsDraft: [],
+      adminLoaded: false,
+
+      // Modal State
+      modalItem: null,
+      modalAmount: '',
+      modalMode: 'GPay',
+      modalDate: '',
+      modalNote: '',
+      modalBorrows: [] // [{ from: 'Groceries', amount: 250 }]
+    };
+
+    // ============================================================================
+    // NETWORK & API CLIENT
+    // ============================================================================
+    async function api(action, data = {}) {
+      const url = resolvedApiUrl();
+      if (!url) {
+        throw new Error('Set API_URL in index.html to connect');
+      }
+
+      const payload = {
+        action,
+        token: state.token,
+        ev: state.evQueue.splice(0, 30),
+        ...data
+      };
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) throw new Error('Network error (' + res.status + ')');
+      const json = await res.json();
+      if (json.error) {
+        if (json.error === 'AUTH') {
+          logout(true);
+          throw new Error('Session expired. Please sign in again.');
+        }
+        throw new Error(json.error);
+      }
+      return json;
+    }
+
+    function trackView(viewName) {
+// ... existing code ... -->
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ============================================================================
+    // AUTH HANDLERS
+    // ============================================================================
+    async function handleLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById('loginUser').value.trim().toLowerCase();
+      const pin = document.getElementById('loginPin').value.trim();
+      if (!username || !pin) {
+        showToast('Enter username and PIN', 'error');
+        return;
+      }
+      state.loading = true;
+      render();
+      try {
+        const res = await api('login', { username, pin });
+        state.token = res.token;
+        state.user = res.user;
+        state.role = res.role;
+        localStorage.setItem('hb_token', res.token);
+        localStorage.setItem('hb_user', res.user);
+        localStorage.setItem('hb_role', res.role);
+        applyStatePayload(res);
+        showToast(`Welcome back, ${res.user}!`, 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        state.loading = false;
+        render();
+      }
+    }
+
+    function logout(silent = false) {
+// ... existing code ... -->
+    // ============================================================================
+    // VIEW RENDERERS
+    // ============================================================================
+    function renderLoginView() {
+      const hasUrl = !!resolvedApiUrl();
+      return `
+        <div class="flex-1 flex flex-col justify-center px-4 py-10">
+          <div class="max-w-sm w-full mx-auto bg-white rounded-3xl shadow-xl shadow-slate-200/60 border border-slate-100 p-7 sm:p-8">
+            <div class="flex items-center gap-3 mb-6">
+              <div class="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/20">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              </div>
+              <div>
+                <h1 class="text-xl font-extrabold text-slate-900 tracking-tight">Home Budget</h1>
+                <p class="text-xs text-slate-500 font-medium">Family Expense Tracker</p>
+              </div>
+            </div>
+
+            <form onsubmit="handleLogin(event)" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Username</label>
+                <input id="loginUser" type="text" autocomplete="username" required
+                       placeholder="Enter username"
+                       class="w-full px-4 py-3 rounded-2xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">PIN</label>
+                <input id="loginPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" required
+                       placeholder="••••"
+                       class="w-full px-4 py-3 rounded-2xl border border-slate-200 text-lg tracking-[0.35em] font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+
+              <button type="submit" ${state.loading ? 'disabled' : ''}
+                class="w-full py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 transition">
+                ${state.loading ? 'Signing in...' : 'Sign In'}
+              </button>
+            </form>
+
+            ${!hasUrl ? `
+              <p class="mt-4 text-center text-[11px] font-medium text-slate-400">
+                Set <code class="text-slate-600 font-semibold">API_URL</code> in <code class="text-slate-600 font-semibold">index.html</code> to connect
+              </p>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHeaderAndNav() {
+      const tabs = [
+        { id: 'items', label: 'Items', icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>` },
+        { id: 'dashboard', label: 'Dashboard', icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>` },
+        { id: 'recent', label: 'Recent', icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>` }
+      ];
+      if (state.role === 'admin') {
+        tabs.push({ id: 'admin', label: 'Admin', icon: `<path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>` });
+      }
+
+      return `
+        <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 py-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-extrabold text-sm shadow-xs">
+                ₹
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-extrabold text-slate-900 text-base tracking-tight">Home Budget</span>
+                </div>
+                <div class="text-[11px] text-slate-500 font-medium">
+                  ${escapeHtml(state.month)} · <span class="capitalize text-slate-700 font-semibold">${escapeHtml(state.user)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button onclick="refreshState(false)" title="Sync now" class="p-2 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition">
+                <svg class="w-4 h-4 ${state.loading ? 'animate-spin text-emerald-600' : ''}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              </button>
+              <button onclick="logout()" title="Sign Out" class="p-2 rounded-xl text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Navigation Pills -->
+          <nav class="grid grid-cols-${tabs.length} gap-1.5 mt-3 bg-slate-100 p-1 rounded-2xl">
+            ${tabs.map(t => `
+              <button onclick="switchView('${t.id}')"
+                class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs sm:text-sm font-bold transition ${state.view === t.id ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}">
+                <svg class="w-4 h-4 ${state.view === t.id ? 'text-emerald-600' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">${t.icon}</svg>
+                <span>${t.label}</span>
+              </button>
+            `).join('')}
+          </nav>
+        </header>
+      `;
+    }
+
+    // ============================================================================
+    // ITEMS VIEW (Features 1, 2, and 4 prominently showcased)
+    // ============================================================================
+    function renderItemsView() {
+      const enriched = computeEnrichedBudgetModel(state.items, state.recent);
+      const totalDeclared = enriched.reduce((s, i) => s + i.budget, 0);
+      const totalSpent = enriched.reduce((s, i) => s + i.spent, 0);
+      const totalLeft = totalDeclared - totalSpent;
+      const pctTotal = totalDeclared > 0 ? Math.min(100, Math.round((totalSpent / totalDeclared) * 100)) : 0;
+
+      return `
+        <main class="flex-1 p-4 pb-12 space-y-4">
+          <!-- Overall Monthly Summary Banner (Feature 2: Spent, Left, Out of Budgeted) -->
+          <div class="bg-slate-900 text-white rounded-3xl p-5 shadow-lg shadow-slate-900/10">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Monthly Overview · ${escapeHtml(state.month)}</div>
+                <div class="mt-1 flex items-baseline gap-2 flex-wrap">
+                  <span class="text-2xl sm:text-3xl font-extrabold tracking-tight ${totalLeft < 0 ? 'text-rose-400' : 'text-emerald-400'}">
+                    ${totalLeft < 0 ? fmt(Math.abs(totalLeft)) + ' over' : fmt(totalLeft) + ' left'}
+                  </span>
+                  <span class="text-xs sm:text-sm text-slate-300 font-medium">
+                    (${fmt(totalSpent)} spent out of ${fmt(totalDeclared)})
+                  </span>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <span class="inline-block px-2.5 py-1 rounded-xl bg-white/10 text-xs font-bold text-slate-200">
+                  Day ${state.day}/${state.dim}
+                </span>
+              </div>
+            </div>
+
+            <!-- Overall Progress Bar -->
+            <div class="mt-4 h-2.5 w-full bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-500 ${totalLeft < 0 ? 'bg-rose-500' : 'bg-emerald-400'}"
+                   style="width: ${pctTotal}%"></div>
+            </div>
+          </div>
+
+          <!-- Category Cards Grid -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            ${enriched.map(item => {
+              // Progress bar segments: base spend vs borrowed coverage
+              const denom = Math.max(item.effectiveBudget, item.spent, 1);
+              const baseBudgetCap = Math.max(0, item.budget - item.lentOutTotal);
+              const normalSpendPct = Math.min(100, (Math.min(item.spent, baseBudgetCap) / denom) * 100);
+              const borrowedSpendAmt = Math.max(0, Math.min(item.spent - baseBudgetCap, item.borrowedInTotal));
+              const borrowedSpendPct = Math.min(100 - normalSpendPct, (borrowedSpendAmt / denom) * 100);
+              const overSpendAmt = Math.max(0, item.spent - item.effectiveBudget);
+              const overSpendPct = Math.min(100 - normalSpendPct - borrowedSpendPct, (overSpendAmt / denom) * 100);
+
+              // Pick primary donor color if borrowed
+              const primaryDonorColor = item.borrowedIn.length > 0 ? item.borrowedIn[0].color.hex : item.color.hex;
+
+              return `
+                <div onclick="openAddExpenseModal('${escapeHtml(item.item).replace(/'/g, "\\'")}')"
+                     class="group cursor-pointer bg-white rounded-3xl p-4 border transition-all hover:shadow-md active:scale-[0.99] relative overflow-hidden"
+                     style="border-color: ${item.isOver ? '#fecdd3' : '#e2e8f0'}">
+
+                  <!-- Top Category Color Accent Line (Includes borrowed donor color stripe if borrowed!) -->
+                  <div class="absolute top-0 left-0 right-0 h-1.5 flex">
+                    <div class="h-full flex-1" style="background: ${item.color.hex}"></div>
+                    ${item.borrowedIn.map(b => `
+                      <div class="h-full w-1/3" style="background: ${b.color.hex}" title="Borrowed ${fmt(b.amount)} from ${escapeHtml(b.from)}"></div>
+                    `).join('')}
+                  </div>
+
+                  <!-- Header Row: Category Badge + Default Payment Mode Pill -->
+                  <div class="flex items-start justify-between gap-2 pt-1">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs" style="background: ${item.color.hex}"></span>
+                      <h3 class="font-bold text-slate-900 text-base truncate group-hover:text-emerald-700 transition">
+                        ${escapeHtml(item.item)}
+                      </h3>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <span class="text-[11px] font-bold px-2 py-0.5 rounded-lg border ${item.mode === 'Cash' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-blue-50 text-blue-700 border-blue-200'}">
+                        ${escapeHtml(item.mode)}
+                      </span>
+                      <span class="w-7 h-7 rounded-xl bg-slate-100 group-hover:bg-emerald-600 group-hover:text-white text-slate-600 flex items-center justify-center transition font-bold text-base">
+                        +
+                      </span>
+                    </div>
+                  </div>
+
+                  <!-- Feature 2: Explicit Spent, Left, Out of Budgeted Breakdown -->
+                  <div class="mt-3 flex items-baseline justify-between gap-2">
+                    <div>
+                      <span class="text-lg font-extrabold ${item.isOver ? 'text-rose-600' : 'text-slate-900'}">
+                        ${item.isOver ? `${fmt(Math.abs(item.left))} over` : `${fmt(item.left)} left`}
+                      </span>
+                    </div>
+                    <div class="text-xs text-slate-500 font-medium text-right">
+                      <span class="font-bold text-slate-700">${fmt(item.spent)}</span> spent out of
+                      <span class="font-bold text-slate-700">${fmt(item.effectiveBudget)}</span>
+                    </div>
+                  </div>
+
+                  <!-- Multi-Segment Progress Bar (Normal Spend + Borrowed Donor Color Segment + Overrun) -->
+                  <div class="mt-2.5 h-2.5 w-full bg-slate-100 rounded-full overflow-hidden flex">
+                    <div class="h-full transition-all duration-300" style="width: ${normalSpendPct}%; background: ${item.color.hex}"></div>
+                    ${borrowedSpendPct > 0 ? `
+                      <div class="h-full transition-all duration-300" style="width: ${borrowedSpendPct}%; background: ${primaryDonorColor}"></div>
+                    ` : ''}
+                    ${overSpendPct > 0 ? `
+                      <div class="h-full bg-rose-500 transition-all duration-300" style="width: ${overSpendPct}%"></div>
+                    ` : ''}
+                  </div>
+
+                  <!-- Feature 4: Borrowed / Lent Badges in Donor Category Color -->
+                  ${(item.borrowedIn.length > 0 || item.lentOut.length > 0) ? `
+                    <div class="mt-2.5 flex flex-wrap gap-1.5">
+                      ${item.borrowedIn.map(b => `
+                        <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg border"
+                              style="background: ${b.color.bg}; color: ${b.color.text}; border-color: ${b.color.border}">
+                          <span class="w-2 h-2 rounded-full" style="background: ${b.color.hex}"></span>
+                          +${fmt(b.amount)} from ${escapeHtml(b.from)}
+                        </span>
+                      `).join('')}
+                      ${item.lentOut.map(l => `
+                        <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-lg border"
+                              style="background: ${l.color.bg}; color: ${l.color.text}; border-color: ${l.color.border}">
+                          <span class="w-2 h-2 rounded-full" style="background: ${l.color.hex}"></span>
+                          -${fmt(l.amount)} lent to ${escapeHtml(l.to)}
+                        </span>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </main>
+      `;
+    }
+
+    // ============================================================================
+    // DASHBOARD VIEW (Feature 3: Previous Month Selector + Category Entry Toggle)
+    // ============================================================================
+    function renderDashboardView() {
+      const rep = state.reportData;
+      if (!rep) {
+        return `
+          <main class="flex-1 p-8 flex items-center justify-center text-slate-400 text-sm">
+            Loading monthly analytics...
+          </main>
+        `;
+      }
+
+      const monthEntries = rep.entries || (rep.month === state.month ? state.recent : []);
+      const enriched = computeEnrichedBudgetModel(rep.items, monthEntries);
+
+      const totalBudget = enriched.reduce((s, i) => s + i.budget, 0);
+      const totalSpent = enriched.reduce((s, i) => s + i.spent, 0);
+      const totalLeft = totalBudget - totalSpent;
+
+      // Sort categories by highest spend first
+      const sortedCats = [...enriched].sort((a, b) => b.spent - a.spent);
+
+      return `
+        <main class="flex-1 p-4 pb-12 space-y-4">
+          <!-- Month Selector Strip -->
+          <div class="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-xs">
+            <div class="flex items-center justify-between mb-2.5">
+              <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-700">Select Month</h2>
+              <span class="text-xs font-semibold text-slate-400">${rep.cur ? 'Current Month' : 'Historical Archive'}</span>
+            </div>
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+              ${(rep.months || []).map(mObj => {
+                const active = mObj.m === rep.month;
+                return `
+                  <button onclick="loadReport('${mObj.m}')"
+                    class="shrink-0 px-3.5 py-2 rounded-2xl border text-left transition ${active ? 'bg-slate-900 text-white border-slate-900 shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                    <div class="text-xs font-extrabold">${escapeHtml(mObj.m)}</div>
+                    <div class="text-[11px] ${active ? 'text-emerald-300' : 'text-slate-500'} font-semibold">${fmt(mObj.total)}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- High-Level Summary Cards -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80">
+              <div class="text-[11px] font-semibold text-slate-400 uppercase">Spent</div>
+              <div class="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">${fmt(totalSpent)}</div>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80">
+              <div class="text-[11px] font-semibold text-slate-400 uppercase">Budgeted</div>
+              <div class="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">${fmt(totalBudget)}</div>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80">
+              <div class="text-[11px] font-semibold text-slate-400 uppercase">${totalLeft < 0 ? 'Over' : 'Saved'}</div>
+              <div class="text-base sm:text-lg font-extrabold mt-0.5 ${totalLeft < 0 ? 'text-rose-600' : 'text-emerald-600'}">
+                ${fmt(Math.abs(totalLeft))}
+              </div>
+            </div>
+          </div>
+
+          <!-- Spend by Household Member -->
+          ${Object.keys(rep.byUser || {}).length > 0 ? `
+            <div class="bg-white rounded-3xl p-4 border border-slate-200/80">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">Spend by Member</h3>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                ${Object.entries(rep.byUser).sort((a, b) => b[1] - a[1]).map(([u, val]) => {
+                  const share = totalSpent > 0 ? Math.round((val / totalSpent) * 100) : 0;
+                  return `
+                    <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                      <div class="flex items-center justify-between text-xs font-bold text-slate-700 capitalize">
+                        <span>${escapeHtml(u)}</span>
+                        <span class="text-slate-400">${share}%</span>
+                      </div>
+                      <div class="text-sm font-extrabold text-slate-900 mt-1">${fmt(val)}</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Feature 3: Category Breakdown with Interactive Drill-Down Toggle -->
+          <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900">Category Breakdown</h3>
+                <p class="text-xs text-slate-500">Tap any category to inspect its individual entries</p>
+              </div>
+              <span class="text-xs font-semibold text-slate-400">${sortedCats.length} categories</span>
+            </div>
+
+            <div class="divide-y divide-slate-100">
+              ${sortedCats.map(cat => {
+                const isExpanded = !!state.expandedCategories[cat.item];
+                const pct = cat.effectiveBudget > 0 ? Math.min(100, Math.round((cat.spent / cat.effectiveBudget) * 100)) : (cat.spent > 0 ? 100 : 0);
+
+                return `
+                  <div class="py-3 first:pt-1 last:pb-1">
+                    <!-- Clickable Category Summary Row -->
+                    <button type="button" onclick="toggleDashboardCategory('${escapeHtml(cat.item).replace(/'/g, "\\'")}')"
+                      class="w-full text-left group focus:outline-none">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                          <span class="w-3 h-3 rounded-full shrink-0" style="background: ${cat.color.hex}"></span>
+                          <span class="font-bold text-sm text-slate-800 group-hover:text-emerald-700 truncate">${escapeHtml(cat.item)}</span>
+                          <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                            ${cat.entries.length} ${cat.entries.length === 1 ? 'entry' : 'entries'}
+                          </span>
+                        </div>
+
+                        <div class="flex items-center gap-2 shrink-0">
+                          <div class="text-right">
+                            <div class="text-xs sm:text-sm font-extrabold ${cat.isOver ? 'text-rose-600' : 'text-slate-900'}">
+                              ${fmt(cat.spent)} <span class="font-medium text-slate-400">/ ${fmt(cat.effectiveBudget)}</span>
+                            </div>
+                            <div class="text-[11px] font-semibold ${cat.isOver ? 'text-rose-500' : 'text-emerald-600'}">
+                              ${cat.isOver ? `${fmt(Math.abs(cat.left))} over` : `${fmt(cat.left)} left`}
+                            </div>
+                          </div>
+                          <div class="w-7 h-7 rounded-xl bg-slate-50 group-hover:bg-slate-100 flex items-center justify-center text-slate-500 transition">
+                            <svg class="w-4 h-4 transition-transform duration-200 ${isExpanded ? 'rotate-180 text-emerald-600' : ''}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Mini Progress Bar -->
+                      <div class="mt-2 h-1.5 w-full bg-slate-100 rounded-full overflow-hidden flex">
+                        <div class="h-full" style="width: ${pct}%; background: ${cat.isOver ? '#e11d48' : cat.color.hex}"></div>
+                      </div>
+                    </button>
+
+                    <!-- Expanded Drill-Down Entries List -->
+                    ${isExpanded ? `
+                      <div class="mt-3 pl-3 sm:pl-4 border-l-2 space-y-2 animate-slide-up" style="border-color: ${cat.color.hex}">
+                        ${cat.entries.length === 0 ? `
+                          <div class="text-xs text-slate-400 italic py-2">
+                            ${monthEntries.length === 0 && !rep.cur
+                              ? 'No granular entries returned for this historical month. (Apply the optional 2-line backend report() update to view archived entries).'
+                              : 'No expenses recorded in this category for this month.'}
+                          </div>
+                        ` : cat.entries.map(en => `
+                          <div class="bg-slate-50 rounded-2xl p-2.5 sm:p-3 border border-slate-200/70 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                              <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="text-xs font-extrabold text-slate-900">${fmt(en.amount)}</span>
+                                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${en.mode === 'Cash' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'}">
+                                  ${escapeHtml(en.mode)}
+                                </span>
+                                <span class="text-[11px] text-slate-500 capitalize">by <b>${escapeHtml(en.user)}</b></span>
+                                <span class="text-[11px] text-slate-400">· ${escapeHtml(en.time)}</span>
+                              </div>
+                              ${en.cleanNote ? `<div class="text-xs text-slate-600 mt-0.5 truncate">${escapeHtml(en.cleanNote)}</div>` : ''}
+                              ${en.borrows && en.borrows.length > 0 ? `
+                                <div class="mt-1 flex flex-wrap gap-1">
+                                  ${en.borrows.map(b => {
+                                    const bc = getCategoryColor(b.from);
+                                    return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded" style="background:${bc.bg}; color:${bc.text}">Borrowed ${fmt(b.amount)} from ${escapeHtml(b.from)}</span>`;
+                                  }).join('')}
+                                </div>
+                              ` : ''}
+                            </div>
+                          </div>
+                        `).join('')}
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </main>
+      `;
+    }
+
+    // ============================================================================
+    // RECENT ENTRIES VIEW
+    // ============================================================================
+    function renderRecentView() {
+      const defaultModeMap = {};
+      state.items.forEach(i => defaultModeMap[i.item] = i.mode || 'GPay');
+
+      const parsedRecent = (state.recent || []).map(r => {
+        const meta = parseNoteMeta(r.note, defaultModeMap[r.item] || 'GPay');
+        return {
+          ...r,
+          cleanNote: meta.cleanNote,
+          mode: r.mode || meta.mode,
+          borrows: meta.borrows,
+          color: getCategoryColor(r.item)
+        };
+      });
+
+      const filtered = parsedRecent.filter(r => {
+        if (state.recentFilterCat !== 'ALL' && r.item !== state.recentFilterCat) return false;
+        if (state.recentFilterMode !== 'ALL' && r.mode !== state.recentFilterMode) return false;
+        return true;
+      });
+
+      return `
+        <main class="flex-1 p-4 pb-12 space-y-4">
+          <!-- Filter Bar -->
+          <div class="bg-white rounded-3xl p-3.5 border border-slate-200/80 flex flex-wrap items-center gap-2">
+            <select onchange="state.recentFilterCat = this.value; render();"
+              class="flex-1 min-w-[140px] px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-slate-50 focus:outline-none">
+              <option value="ALL">All Categories (${parsedRecent.length})</option>
+              ${state.items.map(i => `<option value="${escapeHtml(i.item)}" ${state.recentFilterCat === i.item ? 'selected' : ''}>${escapeHtml(i.item)}</option>`).join('')}
+            </select>
+
+            <div class="flex p-1 rounded-xl bg-slate-100 border border-slate-200/60">
+              ${['ALL', 'GPay', 'Cash'].map(m => `
+                <button onclick="state.recentFilterMode = '${m}'; render();"
+                  class="px-2.5 py-1 rounded-lg text-xs font-bold transition ${state.recentFilterMode === m ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'}">
+                  ${m === 'ALL' ? 'All' : m}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Entries List -->
+          <div class="space-y-2.5">
+            ${filtered.length === 0 ? `
+              <div class="bg-white rounded-3xl p-8 text-center border border-slate-200/80 text-sm text-slate-400">
+                No matching expenses found.
+              </div>
+            ` : filtered.map(r => {
+              const canDelete = state.role === 'admin' || r.user === state.user;
+              return `
+                <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 flex items-center justify-between gap-3 shadow-2xs">
+                  <div class="flex items-start gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-2xl flex items-center justify-center font-extrabold text-sm shrink-0 mt-0.5"
+                         style="background:${r.color.bg}; color:${r.color.text}; border:1px solid ${r.color.border}">
+                      ${escapeHtml(r.item.charAt(0).toUpperCase())}
+                    </div>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="font-bold text-sm text-slate-900">${escapeHtml(r.item)}</span>
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${r.mode === 'Cash' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-blue-50 text-blue-700 border border-blue-200'}">
+                          ${escapeHtml(r.mode)}
+                        </span>
+                      </div>
+                      <div class="text-[11px] text-slate-500 mt-0.5">
+                        <span class="capitalize font-semibold text-slate-700">${escapeHtml(r.user)}</span> · ${escapeHtml(r.time)}
+                      </div>
+                      ${r.cleanNote ? `<div class="text-xs text-slate-600 mt-1">${escapeHtml(r.cleanNote)}</div>` : ''}
+                      ${r.borrows.length > 0 ? `
+                        <div class="mt-1.5 flex flex-wrap gap-1">
+                          ${r.borrows.map(b => {
+                            const bc = getCategoryColor(b.from);
+                            return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md border" style="background:${bc.bg}; color:${bc.text}; border-color:${bc.border}">
+                              Borrowed ${fmt(b.amount)} from ${escapeHtml(b.from)}
+                            </span>`;
+                          }).join('')}
+                        </div>
+                      ` : ''}
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-2.5 shrink-0">
+                    <span class="font-extrabold text-sm sm:text-base text-slate-900">${fmt(r.amount)}</span>
+                    ${canDelete ? `
+                      <button onclick="deleteExpense('${escapeHtml(r.id)}', '${escapeHtml(r.item)} (${fmt(r.amount)})')"
+                        title="Delete entry"
+                        class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </main>
+      `;
+    }
+
+    // ============================================================================
+    // ADMIN VIEW (Manage Budgets & Users)
+    // ============================================================================
+    function renderAdminView() {
+      if (state.role !== 'admin') {
+        return `<main class="p-8 text-center text-slate-500 text-sm">Admins only.</main>`;
+      }
+
+      return `
+        <main class="flex-1 p-4 pb-12 space-y-5">
+          <!-- Budget Categories Manager -->
+          <section class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-base font-extrabold text-slate-900">Budget Categories</h2>
+                <p class="text-xs text-slate-500">Configure monthly limits, default payment modes, and access</p>
+              </div>
+              <button onclick="addDraftBudgetRow()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">
+                + Add Category
+              </button>
+            </div>
+
+            <div class="space-y-2.5">
+              ${state.adminBudgetsDraft.map((row, idx) => {
+                const c = getCategoryColor(row.item || 'New');
+                return `
+                  <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 grid grid-cols-12 gap-2 items-center">
+                    <div class="col-span-12 sm:col-span-4 flex items-center gap-2">
+                      <span class="w-3 h-3 rounded-full shrink-0" style="background:${c.hex}"></span>
+                      <input type="text" value="${escapeHtml(row.item)}" placeholder="Category name"
+                        oninput="state.adminBudgetsDraft[${idx}].item = this.value"
+                        class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800" />
+                    </div>
+                    <div class="col-span-5 sm:col-span-3">
+                      <input type="number" value="${row.budget}" placeholder="Budget"
+                        oninput="state.adminBudgetsDraft[${idx}].budget = Number(this.value)"
+                        class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800" />
+                    </div>
+                    <div class="col-span-3 sm:col-span-2">
+                      <select onchange="state.adminBudgetsDraft[${idx}].mode = this.value"
+                        class="w-full px-2 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700">
+                        <option value="GPay" ${row.mode === 'GPay' ? 'selected' : ''}>GPay</option>
+                        <option value="Cash" ${row.mode === 'Cash' ? 'selected' : ''}>Cash</option>
+                      </select>
+                    </div>
+                    <div class="col-span-3 sm:col-span-2">
+                      <select onchange="state.adminBudgetsDraft[${idx}].access = this.value"
+                        class="w-full px-2 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700">
+                        <option value="all" ${row.access !== 'admin' ? 'selected' : ''}>All</option>
+                        <option value="admin" ${row.access === 'admin' ? 'selected' : ''}>Admin</option>
+                      </select>
+                    </div>
+                    <div class="col-span-1 flex justify-end">
+                      <button onclick="removeDraftBudgetRow(${idx})" class="p-1.5 text-slate-400 hover:text-rose-600">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <button onclick="saveAdminBudgets()" ${state.loading ? 'disabled' : ''}
+              class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition">
+              ${state.loading ? 'Saving...' : 'Save All Budget Changes'}
+            </button>
+          </section>
+
+          <!-- Users Manager -->
+          <section class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 space-y-4">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">Household Members</h2>
+              <p class="text-xs text-slate-500">Add new users or reset member PINs</p>
+            </div>
+
+            <div class="divide-y divide-slate-100">
+              ${state.adminUsers.map(u => `
+                <div class="py-2.5 flex items-center justify-between">
+                  <div>
+                    <span class="font-bold text-sm text-slate-900 capitalize">${escapeHtml(u.username)}</span>
+                    <span class="ml-2 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${u.role === 'admin' ? 'bg-purple-100 text-purple-700' : 'bg-slate-100 text-slate-600'}">
+                      ${escapeHtml(u.role)}
+                    </span>
+                  </div>
+                  ${u.username !== state.user ? `
+                    <button onclick="removeAdminUser('${escapeHtml(u.username)}')" class="text-xs font-bold text-rose-600 hover:underline">
+                      Remove
+                    </button>
+                  ` : `<span class="text-[11px] text-slate-400">You</span>`}
+                </div>
+              `).join('')}
+            </div>
+
+            <form onsubmit="saveAdminUser(event)" class="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input id="newUserName" type="text" placeholder="Username" required class="sm:col-span-4 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+              <input id="newUserPin" type="password" inputmode="numeric" placeholder="PIN (4-6 digits)" required class="sm:col-span-4 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+              <select id="newUserRole" class="sm:col-span-2 px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-bold">
+                <option value="member">Member</option>
+                <option value="admin">Admin</option>
+              </select>
+              <button type="submit" class="sm:col-span-2 py-2 px-3 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">
+                Save
+              </button>
+            </form>
+          </section>
+        </main>
+      `;
+    }
+
+    // ============================================================================
+    // MAIN RENDER LOOP & INITIALIZATION
+    // ============================================================================
+    function render() {
+      const app = document.getElementById('app');
+      if (!state.token) {
+        app.innerHTML = renderLoginView();
+        return;
+      }
+
+      let bodyHtml = '';
+      if (state.view === 'items') bodyHtml = renderItemsView();
+      else if (state.view === 'dashboard') bodyHtml = renderDashboardView();
+      else if (state.view === 'recent') bodyHtml = renderRecentView();
+      else if (state.view === 'admin') bodyHtml = renderAdminView();
+
+      app.innerHTML = renderHeaderAndNav() + bodyHtml;
+    }
+
+    window.onload = async function () {
+      render();
+      if (state.token) {
+        trackView('items');
+        await refreshState(true);
+      }
+    };
+  </script>
+</body>
+</html>
