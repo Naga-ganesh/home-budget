@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>Home Budget Tracker</title>
   <style>
+    /* ========================================================================
+       DESIGN SYSTEM & THEME TOKENS (ZERO EXTERNAL DEPENDENCIES)
+       ======================================================================== */
     :root {
       --bg: #f8fafc;
       --surface: #ffffff;
@@ -949,7 +952,7 @@
       color: var(--text-muted);
     }
 
-    /* Payment Method Toggle (Feature 1) */
+    /* Payment Method Toggle */
     .pay-toggle {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -985,7 +988,7 @@
       box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25);
     }
 
-    /* Borrow Section inside Modal (Feature 4) */
+    /* Borrow Section inside Modal */
     .borrow-box {
       margin-top: 14px;
       padding: 14px;
@@ -1105,8 +1108,12 @@
       { hex: '#0284c7', bg: '#f0f9ff', text: '#075985', border: '#bae6fd' }  // Sky
     ];
 
+    function normKey(s) {
+      return String(s == null ? '' : s).trim().toLowerCase();
+    }
+
     function getCategoryColor(name) {
-      const str = String(name || '');
+      const str = normKey(name);
       let hash = 0;
       for (let i = 0; i < str.length; i++) {
         hash = ((hash << 5) - hash) + str.charCodeAt(i);
@@ -1126,7 +1133,7 @@
       try { localStorage.removeItem(key); } catch (e) {}
     }
 
-    // Global State
+    // Global Application State
     const state = {
       token: safeGet('hb_token'),
       user: safeGet('hb_user'),
@@ -1145,6 +1152,7 @@
 
       reportMonth: '',
       reportData: null,
+      reportCache: {}, // { [YYYY-MM]: reportPayload }
       expandedCats: {},
 
       recentFilterCat: 'ALL',
@@ -1162,7 +1170,7 @@
       modalBorrows: {} // { [donorItemName]: number }
     };
 
-    // Hydrate cached snapshot immediately if available so screen is never blank
+    // Hydrate cached state & per-month reports immediately on startup
     try {
       const cachedSnap = safeGet('hb_cache');
       if (cachedSnap && state.token) {
@@ -1179,7 +1187,25 @@
           });
         }
       }
+      const cachedReports = safeGet('hb_reports_cache');
+      if (cachedReports && state.token) {
+        const parsedReports = JSON.parse(cachedReports);
+        if (parsedReports && typeof parsedReports === 'object') {
+          state.reportCache = parsedReports;
+        }
+      }
     } catch (e) {}
+
+    function persistReportsCache() {
+      try {
+        // Keep up to 12 most recent months cached in localStorage
+        const keys = Object.keys(state.reportCache).sort().slice(-12);
+        const trimmed = {};
+        keys.forEach(k => { trimmed[k] = state.reportCache[k]; });
+        state.reportCache = trimmed;
+        safeSet('hb_reports_cache', JSON.stringify(trimmed));
+      } catch (e) {}
+    }
 
     // Currency & String Helpers
     function fmt(n) {
@@ -1237,15 +1263,15 @@
     }
 
     // ============================================================================
-    // NOTE METADATA PARSER & ENCODER (Payment Mode + Borrow Allocations)
+    // NOTE METADATA PARSER & ENCODER ([Mode:GPay]/[Mode:Cash] + Borrow Tags)
     // ============================================================================
     function parseNoteMeta(rawNote, fallbackMode = 'GPay') {
       let text = String(rawNote || '');
       let mode = fallbackMode === 'Cash' ? 'Cash' : 'GPay';
       const borrows = [];
 
-      // Extract [Cash] or [GPay]
-      text = text.replace(/\[(GPay|Cash)\]/gi, (_, m) => {
+      // Support both [Mode:GPay]/[Mode:Cash] and legacy [GPay]/[Cash]
+      text = text.replace(/\[(?:Mode:)?(GPay|Cash)\]/gi, (_, m) => {
         mode = m.toLowerCase() === 'cash' ? 'Cash' : 'GPay';
         return '';
       });
@@ -1267,7 +1293,7 @@
     }
 
     function encodeNoteMeta(cleanNote, mode, borrowsObj) {
-      const tags = [`[${mode === 'Cash' ? 'Cash' : 'GPay'}]`];
+      const tags = [`[Mode:${mode === 'Cash' ? 'Cash' : 'GPay'}]`];
       Object.entries(borrowsObj || {}).forEach(([fromCat, amt]) => {
         const val = Math.round(Number(amt) * 100) / 100;
         if (fromCat && val > 0) {
@@ -1278,43 +1304,81 @@
       return (base ? base + ' ' : '') + tags.join(' ');
     }
 
-    // Compute Enriched Budget Model with Cross-Category Borrowing & Entries
-    function buildEnrichedModel(rawItems, rawEntries) {
-      const modeMap = {};
-      (rawItems || []).forEach(i => { modeMap[i.item] = i.mode || 'GPay'; });
+    // Match an entry's month/date string against a target YYYY-MM month
+    function entryMatchesMonth(entry, targetMonth) {
+      if (!targetMonth) return true;
+      const mKey = normKey(targetMonth);
+      if (entry && entry.month && normKey(entry.month) === mKey) return true;
 
-      const parsedEntries = (rawEntries || []).map(e => {
-        const meta = parseNoteMeta(e.note, modeMap[e.item] || 'GPay');
+      const tStr = String((entry && entry.time) || '');
+      // Check ISO YYYY-MM prefix
+      const isoMatch = tStr.match(/\b(\d{4}-\d{2})(?:-\d{2})?\b/);
+      if (isoMatch) return isoMatch[1] === mKey;
+
+      // Check "dd MMM yyyy" or "dd MMM HH:mm"
+      const parts = targetMonth.split('-');
+      if (parts.length === 2) {
+        const yr = parts[0];
+        const moIdx = parseInt(parts[1], 10) - 1;
+        const monthNames = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+        const mName = monthNames[moIdx];
+        if (mName && tStr.toLowerCase().includes(mName)) {
+          if (/\b20\d{2}\b/.test(tStr)) {
+            return tStr.includes(yr);
+          }
+          // If no explicit year in "dd MMM HH:mm", match if targetMonth matches current month
+          return targetMonth === state.month;
+        }
+      }
+      return false;
+    }
+
+    // Compute Enriched Budget Model with Cross-Category Borrowing & Entries
+    function buildEnrichedModel(rawItems, rawEntries, targetMonth = '') {
+      const modeMap = {};
+      (rawItems || []).forEach(i => { modeMap[normKey(i.item)] = i.mode || 'GPay'; });
+
+      // Filter entries to targetMonth if specified
+      const scopedEntries = targetMonth
+        ? (rawEntries || []).filter(e => entryMatchesMonth(e, targetMonth))
+        : (rawEntries || []);
+
+      const parsedEntries = scopedEntries.map(e => {
+        const meta = parseNoteMeta(e.note, modeMap[normKey(e.item)] || 'GPay');
         return {
           ...e,
+          item: String(e.item || '').trim(),
           cleanNote: meta.cleanNote,
           mode: e.mode || meta.mode,
           borrows: meta.borrows
         };
       });
 
-      // Aggregate borrows between categories
-      const borrowedInMap = {}; // { [targetCat]: [{ from, amount, color }] }
-      const lentOutMap = {};    // { [donorCat]: [{ to, amount, color }] }
+      // Aggregate borrows between categories (keyed by normalized name)
+      const borrowedInMap = {}; // { [normTarget]: [{ from, amount, color }] }
+      const lentOutMap = {};    // { [normDonor]: [{ to, amount, color }] }
 
       parsedEntries.forEach(entry => {
+        const tKey = normKey(entry.item);
         (entry.borrows || []).forEach(b => {
-          if (!borrowedInMap[entry.item]) borrowedInMap[entry.item] = [];
-          const existingIn = borrowedInMap[entry.item].find(x => x.from === b.from);
+          const dKey = normKey(b.from);
+          if (!borrowedInMap[tKey]) borrowedInMap[tKey] = [];
+          const existingIn = borrowedInMap[tKey].find(x => normKey(x.from) === dKey);
           if (existingIn) existingIn.amount += b.amount;
-          else borrowedInMap[entry.item].push({ from: b.from, amount: b.amount, color: getCategoryColor(b.from) });
+          else borrowedInMap[tKey].push({ from: b.from, amount: b.amount, color: getCategoryColor(b.from) });
 
-          if (!lentOutMap[b.from]) lentOutMap[b.from] = [];
-          const existingOut = lentOutMap[b.from].find(x => x.to === entry.item);
+          if (!lentOutMap[dKey]) lentOutMap[dKey] = [];
+          const existingOut = lentOutMap[dKey].find(x => normKey(x.to) === tKey);
           if (existingOut) existingOut.amount += b.amount;
-          else lentOutMap[b.from].push({ to: entry.item, amount: b.amount, color: getCategoryColor(entry.item) });
+          else lentOutMap[dKey].push({ to: entry.item, amount: b.amount, color: getCategoryColor(entry.item) });
         });
       });
 
       return (rawItems || []).map(item => {
+        const key = normKey(item.item);
         const color = getCategoryColor(item.item);
-        const borrowedIn = borrowedInMap[item.item] || [];
-        const lentOut = lentOutMap[item.item] || [];
+        const borrowedIn = borrowedInMap[key] || [];
+        const lentOut = lentOutMap[key] || [];
         const borrowedInTotal = borrowedIn.reduce((s, x) => s + x.amount, 0);
         const lentOutTotal = lentOut.reduce((s, x) => s + x.amount, 0);
 
@@ -1322,7 +1386,7 @@
         const spent = Number(item.spent) || 0;
         const effectiveBudget = Math.max(0, baseBudget + borrowedInTotal - lentOutTotal);
         const left = effectiveBudget - spent;
-        const entries = parsedEntries.filter(e => e.item === item.item);
+        const entries = parsedEntries.filter(e => normKey(e.item) === key);
 
         return {
           ...item,
@@ -1446,10 +1510,12 @@
       state.items = [];
       state.recent = [];
       state.reportData = null;
+      state.reportCache = {};
       safeRemove('hb_token');
       safeRemove('hb_user');
       safeRemove('hb_role');
       safeRemove('hb_cache');
+      safeRemove('hb_reports_cache');
       if (!silent) showToast('Signed out', 'info');
       render();
     }
@@ -1474,20 +1540,37 @@
       trackView(nextView);
       render();
 
-      if (nextView === 'dashboard' && !state.reportData) {
-        await loadReport(state.month || '');
+      if (nextView === 'dashboard') {
+        const targetM = state.reportMonth || state.month || '';
+        if (targetM && state.reportCache[targetM]) {
+          state.reportData = state.reportCache[targetM];
+          render();
+        }
+        await loadReport(targetM);
       } else if (nextView === 'admin' && state.role === 'admin') {
         await loadAdminData();
       }
     }
 
-    async function loadReport(targetMonth) {
+    async function loadReport(targetMonth, forceRefresh = false) {
+      const mKey = targetMonth || state.month || '';
+      if (!forceRefresh && mKey && state.reportCache[mKey]) {
+        state.reportData = state.reportCache[mKey];
+        state.reportMonth = state.reportData.month || mKey;
+        render();
+      }
+
       state.loading = true;
       render();
       try {
         const res = await api('report', { month: targetMonth });
-        state.reportData = res;
-        state.reportMonth = res.month;
+        const resolvedMonth = res.month || mKey;
+        state.reportData = { ...res, month: resolvedMonth };
+        state.reportMonth = resolvedMonth;
+        if (resolvedMonth) {
+          state.reportCache[resolvedMonth] = state.reportData;
+          persistReportsCache();
+        }
       } catch (err) {
         showToast(err.message || 'Failed to load report', 'error');
       } finally {
@@ -1502,16 +1585,16 @@
     }
 
     // ============================================================================
-    // ADD EXPENSE MODAL (Features 1 & 4: GPay/Cash + Cross-Category Borrowing)
+    // ADD EXPENSE MODAL (GPay/Cash Toggle + Cross-Category Borrowing)
     // ============================================================================
     function openExpenseModal(catName) {
-      const enriched = buildEnrichedModel(state.items, state.recent);
-      const target = enriched.find(c => c.item === catName);
+      const enriched = buildEnrichedModel(state.items, state.recent, state.month);
+      const target = enriched.find(c => normKey(c.item) === normKey(catName));
       if (!target) return;
 
       state.modalCat = target.item;
       state.modalAmount = '';
-      state.modalMode = target.mode === 'Cash' ? 'Cash' : 'GPay'; // Default from budget declared
+      state.modalMode = target.mode === 'Cash' ? 'Cash' : 'GPay';
       state.modalDate = todayISO();
       state.modalNote = '';
       state.modalBorrows = {};
@@ -1551,8 +1634,8 @@
     }
 
     function autoCoverExcess() {
-      const enriched = buildEnrichedModel(state.items, state.recent);
-      const target = enriched.find(c => c.item === state.modalCat);
+      const enriched = buildEnrichedModel(state.items, state.recent, state.month);
+      const target = enriched.find(c => normKey(c.item) === normKey(state.modalCat));
       if (!target) return;
 
       const amt = Number(state.modalAmount) || 0;
@@ -1561,7 +1644,7 @@
 
       let needed = Math.abs(projectedLeft);
       const donors = enriched
-        .filter(c => c.item !== target.item && c.left > 0)
+        .filter(c => normKey(c.item) !== normKey(target.item) && c.left > 0)
         .sort((a, b) => b.left - a.left);
 
       const nextBorrows = {};
@@ -1579,11 +1662,11 @@
       const sheet = document.getElementById('expenseModalSheet');
       if (!sheet || !state.modalCat) return;
 
-      const enriched = buildEnrichedModel(state.items, state.recent);
-      const target = enriched.find(c => c.item === state.modalCat);
+      const enriched = buildEnrichedModel(state.items, state.recent, state.month);
+      const target = enriched.find(c => normKey(c.item) === normKey(state.modalCat));
       if (!target) return;
 
-      const donors = enriched.filter(c => c.item !== target.item && c.left > 0);
+      const donors = enriched.filter(c => normKey(c.item) !== normKey(target.item) && c.left > 0);
 
       sheet.innerHTML = `
         <div class="modal-head">
@@ -1618,7 +1701,7 @@
             </div>
           </div>
 
-          <!-- Feature 1: Payment Mode Toggle (Pre-selected from budget default) -->
+          <!-- Payment Mode Toggle (Pre-selected from budget default) -->
           <div style="margin-bottom:14px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
               <label class="field-label" style="margin:0;">Payment Method</label>
@@ -1645,7 +1728,7 @@
                    class="input" style="font-size:14px;" />
           </div>
 
-          <!-- Feature 4: Borrow Budget From Other Categories (Always visible) -->
+          <!-- Borrow Budget From Other Categories -->
           <div class="borrow-box">
             <div class="borrow-head">
               <div>
@@ -1700,8 +1783,8 @@
       const coverBtn = document.getElementById('coverExcessBtn');
       if (!projEl || !state.modalCat) return;
 
-      const enriched = buildEnrichedModel(state.items, state.recent);
-      const target = enriched.find(c => c.item === state.modalCat);
+      const enriched = buildEnrichedModel(state.items, state.recent, state.month);
+      const target = enriched.find(c => normKey(c.item) === normKey(state.modalCat));
       if (!target) return;
 
       const amt = Number(state.modalAmount) || 0;
@@ -1739,9 +1822,11 @@
           note: encodedNote
         });
         applyStatePayload(res);
-        state.reportData = null; // Invalidate dashboard cache
+        state.reportData = null;
+        state.reportCache = {};
+        safeRemove('hb_reports_cache');
         closeExpenseModal();
-        showToast(`Added ${fmt(amount)} to ${res.recent?.[0]?.item || 'expense'}`, 'success');
+        showToast(`Added ${fmt(amount)} to ${res.recent?.[0]?.item || state.modalCat}`, 'success');
       } catch (err) {
         showToast(err.message || 'Failed to add expense', 'error');
       } finally {
@@ -1760,6 +1845,8 @@
         const res = await api('del', { id });
         applyStatePayload(res);
         state.reportData = null;
+        state.reportCache = {};
+        safeRemove('hb_reports_cache');
         showToast('Entry deleted', 'success');
       } catch (err) {
         showToast(err.message || 'Could not delete entry', 'error');
@@ -1807,6 +1894,8 @@
         await api('saveBudgets', { items: state.adminBudgets });
         await refreshState(false);
         state.reportData = null;
+        state.reportCache = {};
+        safeRemove('hb_reports_cache');
         showToast('Budgets saved', 'success');
       } catch (err) {
         showToast(err.message || 'Failed to save budgets', 'error');
@@ -1938,7 +2027,7 @@
     }
 
     function renderItemsView() {
-      const enriched = buildEnrichedModel(state.items, state.recent);
+      const enriched = buildEnrichedModel(state.items, state.recent, state.month);
       const totalDeclared = enriched.reduce((s, i) => s + i.budget, 0);
       const totalSpent = enriched.reduce((s, i) => s + i.spent, 0);
       const totalLeft = totalDeclared - totalSpent;
@@ -1946,7 +2035,7 @@
 
       return `
         <main class="main-content">
-          <!-- Feature 2: Overall Spent, Left, Out of Budgeted -->
+          <!-- Overall Spent, Left, Out of Budgeted -->
           <section class="summary-banner">
             <div class="summary-top">
               <div>
@@ -2007,7 +2096,7 @@
                     </div>
                   </div>
 
-                  <!-- Feature 2: Left/Over + Spent out of Budgeted -->
+                  <!-- Left/Over + Spent out of Budgeted -->
                   <div class="cat-math">
                     <div class="cat-left-val ${item.isOver ? 'is-over' : ''}">
                       ${item.isOver ? `${fmt(Math.abs(item.left))} over` : `${fmt(item.left)} left`}
@@ -2024,7 +2113,7 @@
                     ${overPct > 0 ? `<div class="progress-fill" style="width:${overPct}%; background:var(--danger);"></div>` : ''}
                   </div>
 
-                  <!-- Feature 4: Borrowed / Lent Badges in Donor Category Color -->
+                  <!-- Borrowed / Lent Badges in Donor Category Color -->
                   ${(item.borrowedIn.length > 0 || item.lentOut.length > 0) ? `
                     <div class="borrow-tags">
                       ${item.borrowedIn.map(b => `
@@ -2049,6 +2138,35 @@
       `;
     }
 
+    // Collect entries for a given month from report.entries first, falling back to recent & cached reports
+    function collectEntriesForMonth(rep, targetMonth) {
+      const mKey = targetMonth || (rep && rep.month) || state.month;
+      if (rep && Array.isArray(rep.entries) && rep.entries.length > 0) {
+        return rep.entries.filter(e => !e.month || normKey(e.month) === normKey(mKey));
+      }
+
+      // Fallback: merge known entries from state.recent and cached months, deduplicating by id or signature
+      const pool = [];
+      const seen = new Set();
+      const pushUnique = (e) => {
+        if (!e || !entryMatchesMonth(e, mKey)) return;
+        const sig = e.id ? String(e.id) : `${e.time}|${e.item}|${e.amount}|${e.user}|${e.note || ''}`;
+        if (!seen.has(sig)) {
+          seen.add(sig);
+          pool.push({ ...e, month: e.month || mKey });
+        }
+      };
+
+      (state.recent || []).forEach(pushUnique);
+      Object.values(state.reportCache || {}).forEach(cachedRep => {
+        if (cachedRep && Array.isArray(cachedRep.entries)) {
+          cachedRep.entries.forEach(pushUnique);
+        }
+      });
+
+      return pool;
+    }
+
     function renderDashboardView() {
       const rep = state.reportData;
       if (!rep) {
@@ -2061,11 +2179,9 @@
         `;
       }
 
-      const monthEntries = Array.isArray(rep.entries)
-        ? rep.entries
-        : (rep.month === state.month ? state.recent : []);
-
-      const enriched = buildEnrichedModel(rep.items, monthEntries);
+      const monthEntries = collectEntriesForMonth(rep, rep.month);
+      const hasBackendEntries = Array.isArray(rep.entries);
+      const enriched = buildEnrichedModel(rep.items, monthEntries, rep.month);
       const totalBudget = enriched.reduce((s, i) => s + i.budget, 0);
       const totalSpent = enriched.reduce((s, i) => s + i.spent, 0);
       const totalLeft = totalBudget - totalSpent;
@@ -2158,7 +2274,7 @@
             </section>
           ` : ''}
 
-          <!-- Feature 3: Category Breakdown with Toggleable Entry Drill-Down -->
+          <!-- Category Breakdown with Toggleable Entry Drill-Down -->
           <section class="panel">
             <div class="panel-header">
               <div>
@@ -2171,6 +2287,8 @@
               ${sortedCats.map(cat => {
                 const isOpen = !!state.expandedCats[cat.item];
                 const pct = cat.effectiveBudget > 0 ? Math.min(100, Math.round((cat.spent / cat.effectiveBudget) * 100)) : (cat.spent > 0 ? 100 : 0);
+                const entryCount = cat.entries.length;
+                const showCountBadge = entryCount > 0 || hasBackendEntries || cat.spent === 0;
 
                 return `
                   <div class="drill-item">
@@ -2179,7 +2297,7 @@
                         <div class="drill-left">
                           <span class="cat-dot" style="background:${cat.color.hex};"></span>
                           <span style="font-size:14px; font-weight:700;">${esc(cat.item)}</span>
-                          <span class="count-pill">${cat.entries.length}</span>
+                          ${showCountBadge ? `<span class="count-pill">${entryCount}</span>` : ''}
                         </div>
                         <div class="drill-right">
                           <div style="text-align:right;">
@@ -2203,9 +2321,9 @@
                       <div class="drill-entries" style="border-left-color:${cat.color.hex};">
                         ${cat.entries.length === 0 ? `
                           <div style="font-size:12px; color:var(--text-muted); padding:6px 0;">
-                            ${monthEntries.length === 0 && !rep.cur
-                              ? 'No granular entries returned for this archived month.'
-                              : 'No entries recorded in this category.'}
+                            ${cat.spent > 0 && !hasBackendEntries
+                              ? 'Add entries in report() in Apps Script to view individual historical rows for older months.'
+                              : 'No individual entries found for this category in ' + esc(rep.month) + '.'}
                           </div>
                         ` : cat.entries.map(en => `
                           <div class="entry-row">
@@ -2245,10 +2363,10 @@
 
     function renderRecentView() {
       const modeMap = {};
-      state.items.forEach(i => { modeMap[i.item] = i.mode || 'GPay'; });
+      state.items.forEach(i => { modeMap[normKey(i.item)] = i.mode || 'GPay'; });
 
       const parsed = (state.recent || []).map(r => {
-        const meta = parseNoteMeta(r.note, modeMap[r.item] || 'GPay');
+        const meta = parseNoteMeta(r.note, modeMap[normKey(r.item)] || 'GPay');
         return {
           ...r,
           cleanNote: meta.cleanNote,
@@ -2259,7 +2377,7 @@
       });
 
       const filtered = parsed.filter(r => {
-        if (state.recentFilterCat !== 'ALL' && r.item !== state.recentFilterCat) return false;
+        if (state.recentFilterCat !== 'ALL' && normKey(r.item) !== normKey(state.recentFilterCat)) return false;
         if (state.recentFilterMode !== 'ALL' && r.mode !== state.recentFilterMode) return false;
         return true;
       });
@@ -2271,7 +2389,7 @@
               <select class="select-sm" style="flex:1;" onchange="state.recentFilterCat=this.value; render();">
                 <option value="ALL">All Categories (${parsed.length})</option>
                 ${state.items.map(i => `
-                  <option value="${esc(i.item)}" ${state.recentFilterCat === i.item ? 'selected' : ''}>${esc(i.item)}</option>
+                  <option value="${esc(i.item)}" ${normKey(state.recentFilterCat) === normKey(i.item) ? 'selected' : ''}>${esc(i.item)}</option>
                 `).join('')}
               </select>
 
@@ -2297,7 +2415,7 @@
                 <div class="recent-card">
                   <div style="display:flex; align-items:flex-start; gap:11px; min-width:0;">
                     <div class="recent-avatar" style="background:${r.color.bg}; color:${r.color.text}; border:1px solid ${r.color.border};">
-                      ${esc(r.item.charAt(0).toUpperCase())}
+                      ${esc(String(r.item || '?').charAt(0).toUpperCase())}
                     </div>
                     <div style="min-width:0;">
                       <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
