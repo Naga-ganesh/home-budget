@@ -541,19 +541,6 @@
       font-weight: 700;
     }
 
-    /* Adjusted budget (after borrow / lend): old value struck through, new value in red */
-    .adj-old {
-      color: var(--text-soft);
-      font-weight: 600;
-      text-decoration: line-through;
-      margin-right: 4px;
-    }
-
-    .adj-new {
-      color: var(--danger) !important;
-      font-weight: 800 !important;
-    }
-
     .borrow-tags {
       margin-top: 10px;
       display: flex;
@@ -1226,15 +1213,6 @@
       return '₹' + num.toLocaleString('en-IN');
     }
 
-    // Budget label: plain if untouched; if borrowed/lent, show old value struck + new value in red
-    function budgetLabel(c) {
-      const changed = (c.borrowedInTotal || 0) > 0 || (c.lentOutTotal || 0) > 0;
-      if (!changed || Math.round(c.effectiveBudget * 100) === Math.round(c.budget * 100)) {
-        return `<strong>${fmt(c.effectiveBudget)}</strong>`;
-      }
-      return `<span class="adj-old">${fmt(c.budget)}</span><strong class="adj-new">${fmt(c.effectiveBudget)}</strong>`;
-    }
-
     function esc(s) {
       return String(s == null ? '' : s)
         .replace(/&/g, '&amp;')
@@ -1697,7 +1675,7 @@
             <div>
               <div style="font-size:18px; font-weight:800;">${esc(target.item)}</div>
               <div style="font-size:12px; color:var(--text-muted);">
-                ${target.isOver ? `${fmt(Math.abs(target.left))} over` : `${fmt(target.left)} left`} · ${fmt(target.spent)} spent out of ${budgetLabel(target)}
+                ${target.isOver ? `${fmt(Math.abs(target.left))} over` : `${fmt(target.left)} left`} · ${fmt(target.spent)} spent out of ${fmt(target.effectiveBudget)}
               </div>
             </div>
           </div>
@@ -2086,7 +2064,7 @@
                 ${state.loading ? 'Loading categories...' : 'No budget categories found. Tap Sync or check Admin.'}
               </div>
             ` : enriched.map(item => {
-              const denom = Math.max(item.effectiveBudget, item.spent, 1);
+              const denom = Math.max(item.effectiveBudget, item.spent, 1) + item.lentOutTotal;
               const baseCap = Math.max(0, item.budget - item.lentOutTotal);
               const baseSpendPct = Math.min(100, (Math.min(item.spent, baseCap) / denom) * 100);
               const borrowedSpendAmt = Math.max(0, Math.min(item.spent - baseCap, item.borrowedInTotal));
@@ -2124,7 +2102,7 @@
                       ${item.isOver ? `${fmt(Math.abs(item.left))} over` : `${fmt(item.left)} left`}
                     </div>
                     <div class="cat-spent-of">
-                      <strong>${fmt(item.spent)}</strong> spent out of ${budgetLabel(item)}
+                      <strong>${fmt(item.spent)}</strong> spent out of <strong>${fmt(item.effectiveBudget)}</strong>
                     </div>
                   </div>
 
@@ -2133,6 +2111,7 @@
                     <div class="progress-fill" style="width:${baseSpendPct}%; background:${item.color.hex};"></div>
                     ${borrowedSpendPct > 0 ? `<div class="progress-fill" style="width:${borrowedSpendPct}%; background:${donorHex};"></div>` : ''}
                     ${overPct > 0 ? `<div class="progress-fill" style="width:${overPct}%; background:var(--danger);"></div>` : ''}
+                    ${item.lentOut.map(l => `<div class="progress-fill" style="width:${(l.amount / denom) * 100}%; background:${l.color.hex};" title="Lent ${fmt(l.amount)} to ${esc(l.to)}"></div>`).join('')}
                   </div>
 
                   <!-- Borrowed / Lent Badges in Donor Category Color -->
@@ -2324,7 +2303,7 @@
                         <div class="drill-right">
                           <div style="text-align:right;">
                             <div style="font-size:13px; font-weight:800; color:${cat.isOver ? 'var(--danger)' : 'var(--text)'};">
-                              ${fmt(cat.spent)} <span style="font-weight:500; color:var(--text-muted);">/ ${budgetLabel(cat)}</span>
+                              ${fmt(cat.spent)} <span style="font-weight:500; color:var(--text-muted);">/ ${fmt(cat.effectiveBudget)}</span>
                             </div>
                             <div style="font-size:11px; font-weight:700; color:${cat.isOver ? 'var(--danger)' : 'var(--primary)'};">
                               ${cat.isOver ? `${fmt(Math.abs(cat.left))} over` : `${fmt(cat.left)} left`}
