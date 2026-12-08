@@ -1675,7 +1675,7 @@
             <div>
               <div style="font-size:18px; font-weight:800;">${esc(target.item)}</div>
               <div style="font-size:12px; color:var(--text-muted);">
-                ${target.isOver ? `${fmt(Math.abs(target.left))} over` : `${fmt(target.left)} left`} · ${fmt(target.spent)} spent out of ${fmt(target.effectiveBudget)}
+                ${target.isOver ? `${fmt(Math.abs(target.left))} over` : `${fmt(target.left)} left`} · ${fmt(target.spent + target.lentOutTotal)} spent out of ${fmt(target.budget)}
               </div>
             </div>
           </div>
@@ -2102,7 +2102,7 @@
                       ${item.isOver ? `${fmt(Math.abs(item.left))} over` : `${fmt(item.left)} left`}
                     </div>
                     <div class="cat-spent-of">
-                      <strong>${fmt(item.spent)}</strong> spent out of <strong>${fmt(item.effectiveBudget)}</strong>
+                      <strong>${fmt(item.spent + item.lentOutTotal)}</strong> spent out of <strong>${fmt(item.budget)}</strong>
                     </div>
                   </div>
 
