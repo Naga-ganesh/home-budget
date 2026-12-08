@@ -1357,6 +1357,7 @@
       // Aggregate borrows between categories (keyed by normalized name)
       const borrowedInMap = {}; // { [normTarget]: [{ from, amount, color }] }
       const lentOutMap = {};    // { [normDonor]: [{ to, amount, color }] }
+      const lentEntriesMap = {}; // { [normDonor]: [one row per borrow, for drill-down lists] }
 
       parsedEntries.forEach(entry => {
         const tKey = normKey(entry.item);
@@ -1371,6 +1372,17 @@
           const existingOut = lentOutMap[dKey].find(x => normKey(x.to) === tKey);
           if (existingOut) existingOut.amount += b.amount;
           else lentOutMap[dKey].push({ to: entry.item, amount: b.amount, color: getCategoryColor(entry.item) });
+
+          if (!lentEntriesMap[dKey]) lentEntriesMap[dKey] = [];
+          lentEntriesMap[dKey].push({
+            to: entry.item,
+            amount: b.amount,
+            time: entry.time,
+            user: entry.user,
+            cleanNote: entry.cleanNote,
+            id: entry.id,
+            toColor: getCategoryColor(entry.item)
+          });
         });
       });
 
@@ -1400,7 +1412,8 @@
           lentOut,
           borrowedInTotal,
           lentOutTotal,
-          entries
+          entries,
+          lentEntries: lentEntriesMap[key] || []
         };
       });
     }
@@ -2287,8 +2300,10 @@
             <div>
               ${sortedCats.map(cat => {
                 const isOpen = !!state.expandedCats[cat.item];
-                const pct = cat.effectiveBudget > 0 ? Math.min(100, Math.round((cat.spent / cat.effectiveBudget) * 100)) : (cat.spent > 0 ? 100 : 0);
-                const entryCount = cat.entries.length;
+                const shownSpent = cat.spent + cat.lentOutTotal;
+                const pctBase = cat.effectiveBudget + cat.lentOutTotal;
+                const pct = pctBase > 0 ? Math.min(100, Math.round((shownSpent / pctBase) * 100)) : (shownSpent > 0 ? 100 : 0);
+                const entryCount = cat.entries.length + cat.lentEntries.length;
                 const showCountBadge = entryCount > 0 || hasBackendEntries || cat.spent === 0;
 
                 return `
@@ -2303,7 +2318,7 @@
                         <div class="drill-right">
                           <div style="text-align:right;">
                             <div style="font-size:13px; font-weight:800; color:${cat.isOver ? 'var(--danger)' : 'var(--text)'};">
-                              ${fmt(cat.spent)} <span style="font-weight:500; color:var(--text-muted);">/ ${fmt(cat.effectiveBudget)}</span>
+                              ${fmt(shownSpent)} <span style="font-weight:500; color:var(--text-muted);">/ ${fmt(cat.budget)}</span>
                             </div>
                             <div style="font-size:11px; font-weight:700; color:${cat.isOver ? 'var(--danger)' : 'var(--primary)'};">
                               ${cat.isOver ? `${fmt(Math.abs(cat.left))} over` : `${fmt(cat.left)} left`}
@@ -2320,7 +2335,7 @@
 
                     ${isOpen ? `
                       <div class="drill-entries" style="border-left-color:${cat.color.hex};">
-                        ${cat.entries.length === 0 ? `
+                        ${(cat.entries.length + cat.lentEntries.length) === 0 ? `
                           <div style="font-size:12px; color:var(--text-muted); padding:6px 0;">
                             ${cat.spent > 0 && !hasBackendEntries
                               ? 'Add entries in report() in Apps Script to view individual historical rows for older months.'
@@ -2351,6 +2366,21 @@
                             </div>
                           </div>
                         `).join('')}
+                        ${cat.lentEntries.map(en => `
+                          <div class="entry-row" style="border-style:dashed;">
+                            <div style="min-width:0;">
+                              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                <strong style="font-size:13px;">${fmt(en.amount)}</strong>
+                                <span class="borrow-tag" style="background:${en.toColor.bg}; color:${en.toColor.text}; border-color:${en.toColor.border}; font-size:10px;">
+                                  Lent to ${esc(en.to)}
+                                </span>
+                                <span style="font-size:11px; color:var(--text-muted); text-transform:capitalize;">by <strong>${esc(en.user)}</strong></span>
+                                <span style="font-size:11px; color:var(--text-soft);">· ${esc(en.time)}</span>
+                              </div>
+                              ${en.cleanNote ? `<div style="font-size:12px; color:var(--text-muted); margin-top:3px;">${esc(en.cleanNote)}</div>` : ''}
+                            </div>
+                          </div>
+                        `).join('')}
                       </div>
                     ` : ''}
                   </div>
@@ -2377,7 +2407,26 @@
         };
       });
 
-      const filtered = parsed.filter(r => {
+      // One row per expense, followed by one "lent" row per borrow, so the donor category also sees it
+      const rowsAll = [];
+      parsed.forEach(r => {
+        rowsAll.push({ ...r, kind: 'expense' });
+        (r.borrows || []).forEach(b => rowsAll.push({
+          kind: 'lent',
+          item: b.from,
+          to: r.item,
+          amount: b.amount,
+          user: r.user,
+          time: r.time,
+          cleanNote: r.cleanNote,
+          mode: r.mode,
+          color: getCategoryColor(b.from),
+          toColor: getCategoryColor(r.item),
+          id: r.id
+        }));
+      });
+
+      const filtered = rowsAll.filter(r => {
         if (state.recentFilterCat !== 'ALL' && normKey(r.item) !== normKey(state.recentFilterCat)) return false;
         if (state.recentFilterMode !== 'ALL' && r.mode !== state.recentFilterMode) return false;
         return true;
@@ -2411,6 +2460,30 @@
                 No expenses found.
               </div>
             ` : filtered.map(r => {
+              if (r.kind === 'lent') {
+                return `
+                  <div class="recent-card" style="border-style:dashed;">
+                    <div style="display:flex; align-items:flex-start; gap:11px; min-width:0;">
+                      <div class="recent-avatar" style="background:${r.color.bg}; color:${r.color.text}; border:1px solid ${r.color.border};">
+                        ${esc(String(r.item || '?').charAt(0).toUpperCase())}
+                      </div>
+                      <div style="min-width:0;">
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                          <strong style="font-size:14px;">${esc(r.item)}</strong>
+                          <span class="borrow-tag" style="background:${r.toColor.bg}; color:${r.toColor.text}; border-color:${r.toColor.border}; font-size:10px;">
+                            Lent to ${esc(r.to)}
+                          </span>
+                        </div>
+                        <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">
+                          <span style="text-transform:capitalize; font-weight:700; color:var(--text);">${esc(r.user)}</span> · ${esc(r.time)}
+                        </div>
+                        ${r.cleanNote ? `<div style="font-size:12px; color:var(--text-muted); margin-top:4px;">${esc(r.cleanNote)}</div>` : ''}
+                      </div>
+                    </div>
+                    <strong style="font-size:15px; color:var(--text-muted); flex-shrink:0;">${fmt(r.amount)}</strong>
+                  </div>
+                `;
+              }
               const canDel = state.role === 'admin' || r.user === state.user;
               return `
                 <div class="recent-card">
